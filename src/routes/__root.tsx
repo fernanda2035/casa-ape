@@ -3,7 +3,6 @@ import { Outlet, Link, createRootRouteWithContext, useRouter, HeadContent, Scrip
 import { useEffect, type ReactNode } from 'react';
 import { shouldEndForgottenSession } from '@/lib/remember-me';
 import appCss from '../styles.css?url';
-import { reportLovableError } from '../lib/lovable-error-reporting';
 import { supabase } from '@/integrations/supabase/client';
 import { Toaster } from '@/components/ui/sonner';
 
@@ -13,7 +12,6 @@ function NotFoundComponent() {
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
   console.error(error);
   const router = useRouter();
-  useEffect(() => { reportLovableError(error, { boundary: 'tanstack_root_error_component' }); }, [error]);
   return <div className="flex min-h-screen items-center justify-center bg-background px-4"><div className="max-w-md text-center"><h1 className="text-xl font-semibold text-foreground">Esta página não carregou</h1><p className="mt-2 text-sm text-muted-foreground">Tente atualizar ou volte para o início.</p><div className="mt-6 flex flex-wrap justify-center gap-2"><button onClick={() => { void router.invalidate(); reset(); }} className="inline-flex min-h-11 items-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground">Tentar novamente</button><a href="/" className="inline-flex min-h-11 items-center rounded-md border bg-background px-4 py-2 text-sm font-medium">Ir para o início</a></div></div></div>;
 }
 

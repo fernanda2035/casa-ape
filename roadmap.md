@@ -1,0 +1,20 @@
+# Casa & Apê
+- [ ] Início opcional só pessoal ou pessoal + casa/apê/investimentos; criar projetos depois sem perder lançamentos.
+- [ ] Investimentos: metas de dinheiro guardado, aplicações, aportes, resgates e rendimentos, conforme resposta “os dois”; testes locais sem gravar na casa real.
+- [x] Área de despesas da aba Pessoal ampliada: categorias abaixo em telas menores; tabela conferida com exemplos locais em 1168/1000 px e rolagem interna em 390 px, sem acessar a casa real.
+- [x] Botão no topo para esconder e mostrar o menu lateral, mantendo a navegação do celular e o conteúdo em edição; testes locais passaram sem acesso ao Cloud.
+- [x] Revisão aprofundada de segurança concluída sem apontamentos na versão após a correção do backup; nenhum risco adicional confirmado nem alteração nos dados da casa.
+- [x] Alerta selecionado na importação corrigido: comandos fixos e campos explícitos; 37 testes locais passaram, permissões conferidas e nova verificação básica sem alertas; sem gravar dados de teste no Cloud.
+- [x] Backup v1: exportação JSON/CSV e importação em Perfil e casa; prévia, bloqueio de outros responsáveis, backup automático + SUBSTITUIR; 108 testes passaram com mocks/PostgreSQL em memória, sem gravar na casa real. Downloads e confirmação conferidos no navegador com exemplos, inclusive em 390 px.
+- [x] Backup v1: SQL revisado aplicado e permissões conferidas (bloqueio por casa, somente um membro, limites de tempo, leitura sem identidade da casa, revisão interna e especificação compartilhada). Nenhuma conta/casa de teste criada no Cloud; importação na conta real não executada.
+- [x] Pedido atual: código de convite da casa (sem limite de pessoas) e tela de gastos pessoais inspirada na planilha.
+- [x] Pedido atual: editar lançamentos e planos (nome, valor, categoria e parcelas), antecipar valores totais/parciais e refletir os pagamentos na previsão.
+- [x] Pedido atual: editar valores e cronograma do apê, registrar receitas por categoria e restaurar última tela/dados salvos.
+- [x] Corrigido TypeScript, tornar o autenticador opcional e verificar acesso, testes e compilação.
+- [ ] Fase 1: modelo completo, RLS, autenticação TOTP, casa/convites, navegação, temas e testes SQL.
+- [ ] Fase 2: lançamentos parcelados, edição/exclusão, fila offline sem duplicação.
+- [ ] Fase 3: planos e gráfico de 36 meses.
+- [ ] Fase 4: cenários do apê, obra, meta e pagamentos.
+- [ ] Fase 5: previsão até 2029, tetos e simulador; aceitação depende do .xlsx v5 real.
+- [ ] Fase 6: localizar e mapear Controle_Financeiro_e_Apartamento_v5.xlsx; importar/exportar v5; sincronização Google depende da autorização OAuth.
+- [ ] Fase 7: revisão de segurança, LGPD e relatório de configurações pendentes.

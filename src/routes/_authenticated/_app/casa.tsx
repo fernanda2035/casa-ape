@@ -1,0 +1,129 @@
+import { useState } from 'react';
+import { createFileRoute } from '@tanstack/react-router';
+import { Save, LoaderCircle, Copy, Share2, KeyRound } from 'lucide-react';
+import { createInviteCode, setOpeningBalance } from '@/lib/casa.functions';
+import { useServerFn } from '@tanstack/react-start';
+import { money } from '@/lib/casa-types';
+import { parseMoney } from '@/lib/finance-inputs';
+import { useCasa } from '@/components/app-shell';
+import { ProfileAvatar } from '@/components/profile-avatar';
+import { AuthenticatorSettings } from '@/components/authenticator-settings';
+import { BackupSettings } from '@/components/backup-settings';
+import { Button } from '@/components/ui/button';
+import { supabase } from '@/integrations/supabase/client';
+import { HouseholdProfiles } from '@/components/household-profiles';
+import { householdProfiles } from '@/lib/household-profiles';
+import { workspaceAreas } from '@/lib/workspace';
+import { Link } from '@tanstack/react-router';
+
+export const Route = createFileRoute('/_authenticated/_app/casa')({
+  head: () => ({ meta: [{ title: 'Perfil, casa e backup | Casa & Apê' }, { name: 'description', content: 'Perfil, segurança, saldo inicial e backup dos dados financeiros da sua casa.' }, { property: 'og:title', content: 'Perfil, casa e backup | Casa & Apê' }, { property: 'og:description', content: 'Cuide da sua conta e guarde uma cópia dos dados da casa.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' }] }),
+  component: Casa,
+});
+function Casa() {
+  const { profile, role, userId, household, snapshot, refresh } = useCasa();
+  const areas = workspaceAreas(household);
+  const [name, setName] = useState(profile?.full_name || '');
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  async function save(event: React.FormEvent) {
+    event.preventDefault(); setBusy(true); setMessage('');
+    try {
+      const { data, error } = await supabase.from('profiles').update({ full_name: name.trim() }).eq('id', userId).select('id');
+      if (error || !data?.length) throw new Error();
+      await refresh(); setMessage('Perfil atualizado.');
+    } catch { setMessage('Não foi possível salvar o perfil. Tente novamente.'); }
+    finally { setBusy(false); }
+  }
+  return <div className="max-w-xl">
+    <div className="mb-6 flex min-w-0 items-center gap-4"><ProfileAvatar profile={profile} className="size-16 shrink-0" /><div className="min-w-0"><h2 className="break-words text-2xl font-semibold">{profile?.full_name || 'Meu perfil'}</h2><p className="text-sm text-muted-foreground">{areas.house ? `${household.name} · ${role === 'owner' ? 'Dona' : 'Parceiro'}` : 'Meu espaço pessoal'}</p></div></div>
+    <form onSubmit={save} className="space-y-5">
+      <label>Nome<input value={name} onChange={(event) => setName(event.target.value)} required maxLength={80} autoComplete="name" /></label>
+      <label>E-mail<input value={profile?.email || ''} type="email" readOnly /></label>
+      {areas.house && <label>Papel<input value={role === 'owner' ? 'Dona' : 'Parceiro'} readOnly /></label>}
+      {message && <p role="status" className="text-sm text-muted-foreground">{message}</p>}
+      <Button disabled={busy}>{busy ? <LoaderCircle className="animate-spin" /> : <Save />}Salvar perfil</Button>
+    </form>
+    <Button asChild variant="outline" className="mt-5"><Link to="/projetos">Meus projetos</Link></Button>
+    {areas.house && <HouseholdProfiles profiles={householdProfiles(snapshot, household.id, userId)} houseName={household.name} />}
+    {areas.house && role === 'owner' && <InviteCode householdId={household.id} />}
+    <OpeningBalance />
+    <BackupSettings />
+    <PasswordChange />
+    <AuthenticatorSettings />
+  </div>;
+}
+function InviteCode({ householdId }: { householdId: string }) {
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  async function generate() {
+    setBusy(true); setNote('');
+    try { setCode(await createInviteCode({ data: { household_id: householdId } })); }
+    catch { setNote('Não foi possível gerar o código. Tente novamente.'); }
+    finally { setBusy(false); }
+  }
+  const text = `Entre na nossa casa no Casa & Apê com o código ${code} (vale por 7 dias).`;
+  async function share() {
+    try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); setNote('Mensagem copiada.'); } } catch { /* Compartilhamento cancelado. */ }
+  }
+  return <section className="panel mt-8 p-5">
+    <h3 className="panel-title">Convidar para a casa</h3>
+    <p className="mt-1 text-sm text-muted-foreground">Gere um código e envie para quem vai fazer parte. Cada código vale por 7 dias e para uma pessoa, que entra como parceiro.</p>
+    {code && <p className="mt-4 rounded-md bg-muted p-4 text-center font-mono text-2xl font-bold tracking-widest" aria-label="Código de convite">{code}</p>}
+    {note && <p role="status" className="mt-3 text-sm text-muted-foreground">{note}</p>}
+    <div className="mt-4 flex flex-wrap gap-2">
+      <Button type="button" variant={code ? 'outline' : 'default'} disabled={busy} onClick={() => void generate()}>{busy ? <LoaderCircle className="animate-spin" /> : <KeyRound />}{code ? 'Gerar outro código' : 'Gerar código'}</Button>
+      {code && <><Button type="button" onClick={() => void share()}><Share2 />Enviar</Button><Button type="button" variant="outline" onClick={() => { void navigator.clipboard.writeText(code).then(() => setNote('Código copiado.')); }}><Copy />Copiar</Button></>}
+    </div>
+  </section>;
+}
+
+function OpeningBalance() {
+  const { household, role, refresh } = useCasa();
+  const save = useServerFn(setOpeningBalance);
+  const current = household.opening_balance_cents ?? 0;
+  const [value, setValue] = useState((current / 100).toFixed(2).replace('.', ','));
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  async function submit(event: React.FormEvent) {
+    event.preventDefault(); setBusy(true); setMessage('');
+    try {
+      const negative = value.trim().startsWith('-');
+      const cents = parseMoney(value.replace('-', '')) * (negative ? -1 : 1);
+      await save({ data: { household_id: household.id, cents } }); await refresh(); setMessage('Saldo inicial salvo.');
+    } catch (cause) { setMessage(cause instanceof Error ? cause.message : 'Não foi possível salvar.'); }
+    finally { setBusy(false); }
+  }
+  return <section className="panel mt-8 p-5">
+    <h3 className="panel-title">Saldo inicial</h3>
+    <p className="mt-1 text-sm text-muted-foreground">Quanto vocês tinham (ou deviam) antes dos lançamentos. Todo saldo acumulado do app começa daqui. Use sinal de menos para dívida.</p>
+    {role === 'owner' ? <form onSubmit={submit} className="mt-4 flex flex-wrap items-end gap-3"><label className="min-w-48">Saldo inicial (R$)<input inputMode="decimal" value={value} onChange={(event) => setValue(event.target.value)} placeholder="0,00" /></label><Button disabled={busy}>{busy ? <LoaderCircle className="animate-spin" /> : <Save />}Salvar</Button></form> : <p className="mt-4 font-semibold">{money(current)}</p>}
+    {message && <p role="status" className="mt-3 text-sm">{message}</p>}
+  </section>;
+}
+function PasswordChange() {
+  const [current, setCurrent] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  async function change(event: React.FormEvent) {
+    event.preventDefault(); setNote('');
+    if (password.length < 8) { setNote('A senha precisa ter pelo menos 8 caracteres.'); return; }
+    if (password !== confirm) { setNote('As duas senhas não são iguais.'); return; }
+    setBusy(true);
+    const { error } = await supabase.auth.updateUser({ password, current_password: current });
+    setBusy(false);
+    if (error) setNote(error.code === 'current_password_required' || error.code === 'invalid_credentials' || /current password/i.test(error.message) ? 'A senha atual não confere. Confira e tente novamente.' : error.message.toLowerCase().includes('same') ? 'Escolha uma senha diferente da atual.' : 'Não foi possível trocar a senha. Escolha uma senha mais forte e tente novamente.');
+    else { setCurrent(''); setPassword(''); setConfirm(''); setNote('Senha trocada. Use a nova senha no próximo acesso.'); }
+  }
+  return <form onSubmit={change} className="panel mt-8 space-y-4 p-5">
+    <h3 className="panel-title">Trocar senha</h3>
+    <label>Senha atual<input type="password" value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" required /></label>
+    <label>Nova senha<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" required minLength={8} /></label>
+    <label>Repita a nova senha<input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" required minLength={8} /></label>
+    {note && <p role="status" className="text-sm text-muted-foreground">{note}</p>}
+    <Button disabled={busy}>{busy ? <LoaderCircle className="animate-spin" /> : <KeyRound />}Salvar nova senha</Button>
+  </form>;
+}

@@ -1,0 +1,83 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1796496901940,
+      "tag": "0000_household_share_code",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796496933982,
+      "tag": "0001_household_unlimited_members",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796497626500,
+      "tag": "0002_restore_profile_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796498842881,
+      "tag": "0003_home_items",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796499700619,
+      "tag": "0004_recurring_incomes_opening_balance",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796500187826,
+      "tag": "0005_apartment_fund",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796500285032,
+      "tag": "0006_home_items_link_store",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796500743016,
+      "tag": "0007_cards_closing_day",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796503057833,
+      "tag": "0008_portable_household_backup_v1",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796503455711,
+      "tag": "0009_backup_import_static_commands",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796504716138,
+      "tag": "0010_optional_personal_workspace_and_investments",
+      "breakpoints": true
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+import { useState } from 'react';
+import { createFileRoute, Link } from '@tanstack/react-router';
+import { CalendarClock, PiggyBank, Target } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { bigPayment } from '@/lib/apartment-calculations';
+import { ApartmentTimeline } from '@/components/apartment-timeline';
+import { ApartmentFund } from '@/components/apartment-fund';
+import { contractPhases, readContract, spreadsheetContract } from '@/lib/apartment-contract';
+import { useCasa } from '@/components/app-shell';
+import { PageHeader } from '@/components/page-header';
+import { ApartmentEditor } from '@/components/apartment-editor';
+import { ApartmentPayments } from '@/components/apartment-payments';
+import { formatDate, money, monthLabel, today } from '@/lib/casa-types';
+import { apartmentPayments } from '@/lib/apartment-calculations';
+
+export const Route = createFileRoute('/_authenticated/_app/ape')({
+  head: () => ({ meta: [{ title: 'Nosso apê | Casa & Apê' }, { name: 'description', content: 'Valores do apartamento, descontos, entrada, documentação e parcelas antes e após as chaves.' }, { property: 'og:title', content: 'Nosso apê | Casa & Apê' }, { property: 'og:description', content: 'Planejamento de cada pagamento do apartamento.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' }] }),
+  component: Ape,
+});
+function Ape() {
+  const { snapshot } = useCasa();
+  const plan = snapshot.property_plan[0];
+  const payments = apartmentPayments(snapshot);
+  const goalPayments = payments.filter((item) => item.counts_in_goal);
+  const goal = goalPayments.reduce((sum, item) => sum + item.amount_cents, 0);
+  const remaining = Math.max(0, goal - (plan?.saved_today_cents ?? 0));
+  const deadline = goalPayments.at(-1)?.date;
+  const current = today();
+  const monthsLeft = deadline ? Math.max(1, (Number(deadline.slice(0, 4)) - Number(current.slice(0, 4))) * 12 + Number(deadline.slice(5, 7)) - Number(current.slice(5, 7)) + 1) : 0;
+  const phases = contractPhases(readContract(plan?.assumptions) ?? spreadsheetContract, Object.fromEntries(snapshot.works_progress.map((row) => [row.month, Number(row.measured_pct ?? row.estimated_pct)])));
+  const [tab, setTab] = useState<'resumo' | 'contrato'>('resumo');
+  const monthTarget = monthsLeft ? Math.ceil(remaining / monthsLeft) : 0;
+  const paidThisMonth = snapshot.financial_payments.filter((p) => (p.commitment_id || p.series_id) && p.payment_date.startsWith(current.slice(0, 7))).reduce((sum, p) => sum + p.amount_cents, 0);
+  const progress = monthTarget ? Math.min(1, paidThisMonth / monthTarget) : 0;
+  const next = bigPayment(payments, current);
+  const days = next ? Math.round((Date.parse(`${next.date.slice(0, 10)}T12:00:00Z`) - Date.parse(`${current}T12:00:00Z`)) / 86400000) : 0;
+  return <>
+    <PageHeader eyebrow="Conquista compartilhada" title="Nosso apê" description="Cada valor, cada data, cada passo até a chave." />
+    <Link to="/lista" className="panel mb-4 flex items-center justify-between p-4 text-sm font-medium hover:border-primary">Lista da casa: móveis, eletros e utilidades para comprar<span className="text-primary">Abrir →</span></Link>
+    <div className="mb-5 flex gap-2" role="tablist" aria-label="Seções do apê"><Button role="tab" aria-selected={tab === 'resumo'} variant={tab === 'resumo' ? 'default' : 'outline'} onClick={() => setTab('resumo')}>Resumo</Button><Button role="tab" aria-selected={tab === 'contrato'} variant={tab === 'contrato' ? 'default' : 'outline'} onClick={() => setTab('contrato')}>Configurar contrato</Button></div>
+    {tab === 'resumo' ? <>
+    <section className="grid gap-4 sm:grid-cols-3">
+      <article className="panel p-5"><PiggyBank className="size-5 text-primary" /><p className="mt-4 text-sm text-muted-foreground">Ainda falta</p><p className="metric-value mt-2">{money(remaining)}</p><p className="mt-2 text-xs text-muted-foreground">{money(plan?.saved_today_cents ?? 0)} já guardados de {money(goal)}</p></article>
+      <article className="panel p-5"><Target className="size-5 text-primary" /><p className="mt-4 text-sm text-muted-foreground">Guardar este mês</p><p className="metric-value mt-2">{monthsLeft ? money(monthTarget) : '—'}</p>
+        <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-muted" role="progressbar" aria-label="Progresso do mês" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}><div className={`h-full rounded-full ${progress >= 1 ? 'bg-success' : 'bg-primary'}`} style={{ width: `${progress * 100}%` }} /></div>
+        <p className="mt-2 text-xs text-muted-foreground">{progress >= 1 ? 'Meta do mês cumprida' : `${money(paidThisMonth)} pagos no apê este mês · faltam ${money(Math.max(0, monthTarget - paidThisMonth))}`}</p></article>
+      <article className="panel p-5"><CalendarClock className="size-5 text-primary" /><p className="mt-4 text-sm text-muted-foreground">Próximo pagamento grande</p>{next ? <><p className="metric-value mt-2">{money(next.amount_cents)}</p><p className="mt-2 text-xs text-muted-foreground">{next.name} · {formatDate(next.date.length === 10 ? next.date : `${next.date.slice(0, 7)}-01`)} · {days <= 0 ? 'vence agora' : `faltam ${days} dias`}</p></> : <p className="mt-3 font-display text-xl font-semibold">Nenhum à frente</p>}</article>
+    </section>
+    <ApartmentFund />
+    <ApartmentTimeline phases={phases} />
+    <ApartmentEditor view="details" extraCards={[{ label: 'Último pagamento da meta', value: deadline ? monthLabel(deadline) : '—', note: monthsLeft ? `${monthsLeft} meses · cenário ${plan?.scenario ?? 'original'}` : undefined }]} />
+    <ApartmentPayments />
+    </> : <ApartmentEditor view="form" />}
+  </>;
+}

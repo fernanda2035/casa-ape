@@ -19,6 +19,18 @@ export const Route = createFileRoute('/_authenticated/_app/lista')({
 const priorities = { 1: 'Precisa na mudança', 2: 'Primeiros meses', 3: 'Pode esperar' } as const;
 type Filter = 'falta' | 'comprados' | 'todos';
 
+// Only http(s) links become clickable; anything else (e.g. javascript:) hides the button.
+function safeLink(link: string | null | undefined): string | null {
+  const value = link?.trim();
+  if (!value || !/^https?:\/\//i.test(value)) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
 function Lista() {
   const { snapshot, household, refresh, role } = useCasa();
   const saveSaved = useServerFn(setHomeListSaved);
@@ -96,7 +108,7 @@ function Lista() {
     {editing === 'new' && <div className="mt-3">{form(null)}</div>}
     <ul className="mt-4 divide-y rounded-lg border">{visible.map((item) => editing !== 'new' && editing?.id === item.id ? <li key={item.id} className="p-2">{form(item)}</li> :
       <li key={item.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 p-3 sm:flex">
-        <div className="min-w-0 sm:flex-1"><p className={`truncate font-medium ${item.bought || item.have ? 'text-muted-foreground line-through' : ''}`}>{item.name}</p><p className="text-xs text-muted-foreground">{item.quantity > 1 ? `${item.quantity}× · ` : ''}{item.category} · prioridade {item.priority}{item.store ? ` · ${item.store}` : ''}{item.notes ? ` · ${item.notes}` : ''}</p>{item.link && <a href={item.link} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs text-primary underline-offset-2 hover:underline">Ver o que eu quero<ExternalLink className="size-3" /></a>}</div>
+        <div className="min-w-0 sm:flex-1"><p className={`truncate font-medium ${item.bought || item.have ? 'text-muted-foreground line-through' : ''}`}>{item.name}</p><p className="text-xs text-muted-foreground">{item.quantity > 1 ? `${item.quantity}× · ` : ''}{item.category} · prioridade {item.priority}{item.store ? ` · ${item.store}` : ''}{item.notes ? ` · ${item.notes}` : ''}</p>{safeLink(item.link) && <a href={safeLink(item.link)!} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs text-primary underline-offset-2 hover:underline">Ver o que eu quero<ExternalLink className="size-3" /></a>}</div>
         <span className="shrink-0 tabular-nums">{money(item.bought && item.paid_cents !== null ? item.paid_cents : itemCost(item))}{!item.estimated_cents && !item.bought ? <span className="block text-[10px] text-warning">sem valor previsto</span> : null}</span>
         <div className="col-span-2 flex shrink-0 flex-wrap gap-1">
           <Button size="sm" variant={item.bought ? 'default' : 'outline'} disabled={busy} onClick={() => run(() => save({ data: { ...base(item), bought: !item.bought, paid_cents: item.bought ? null : item.paid_cents } }))}>{item.bought ? 'Comprado' : 'Comprei'}</Button>

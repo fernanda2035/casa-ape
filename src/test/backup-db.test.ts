@@ -120,7 +120,7 @@ describe('RPC real executada só em PostgreSQL local descartável', () => {
     expect(rows.transactions[0]?.id).not.toBe(backupFixture().transactions[0]?.id);
     expect(rows.transactions.reduce((s, r) => s + r.amount_cents, 0)).toBe(380000);
     const entry = rows.property_commitments.filter(r => r.kind === 'entrada').reduce((s, r) => s + r.amount_cents, 0) + rows.property_series.filter(r => r.kind === 'entrada').reduce((s, r) => s + r.monthly_cents * r.qty, 0);
-    expect(entry).toBe(1476481);
+    expect(entry).toBe(1500000);
     expect(monthlyLedger(rows, targetUser)).toEqual(monthlyLedger(backupFixture(), sourceUser));
   });
   it('exige SUBSTITUIR para casa com dados e preserva tudo ao recusar', async () => {

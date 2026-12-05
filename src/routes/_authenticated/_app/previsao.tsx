@@ -30,7 +30,7 @@ function Previsao() {
   const apartment = apartmentPayments(snapshot);
   const rows = ledger.rows.filter((row)=>row.month>=start).map((row)=>({month:`${row.month}-01`,income:row.income,expense:row.spent,balance:row.balance,cumulative:row.accumulated}));
   const contract = readContract(snapshot.property_plan[0]?.assumptions);
-  const milestones: Milestone[] = contract ? [...contract.intermediates.map((item)=>({month:item.date.slice(0,7),label:'Intermediária'})),{month:contract.caixa_signing.slice(0,7),label:'Assinatura Caixa'},{month:contract.keys.slice(0,7),label:'Chaves'}] : [];
+  const milestones: Milestone[] = contract ? [...contract.intermediates.map((item)=>({month:item.date.slice(0,7),label:'Intermediária'})),{month:contract.caixa_signing.slice(0,7),label:'Assinatura Caixa'},{month:contract.keys.slice(0,7),label:'Chaves'}].filter((m)=>m.month) : [];
   const hasData=snapshot.transactions.length>0||snapshot.recurring_incomes.length>0||snapshot.plans.length>0||apartment.length>0;
   return <>
     <PageHeader eyebrow="Até dezembro de 2029" title="Enxergue antes de decidir" description="A projeção usa os lançamentos e planos existentes. Meses negativos continuam sinalizados: o app nunca diz que o orçamento fecha quando não fecha." action={<Button asChild variant="outline"><Link to="/lancar"><Plus />Adicionar dados</Link></Button>} />

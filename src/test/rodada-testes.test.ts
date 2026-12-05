@@ -1,6 +1,7 @@
 // Rodada de testes pedida pela Fernanda (05/12/2026): só verifica, não corrige.
 import { describe, expect, it } from 'vitest';
-import { spreadsheetContract as c, contractSchedule, contractFlow, intermediatesAfterFgts, corrected } from '@/lib/apartment-contract';
+import { contractSchedule, contractFlow, intermediatesAfterFgts, corrected } from '@/lib/apartment-contract';
+import { sampleContract as c } from './contract-fixture';
 import { monthlyLedger, generalBalance, scenarioResult } from '@/lib/monthly-ledger';
 import { personalMonth } from '@/lib/casa-calculations';
 import { apartmentPayments } from '@/lib/apartment-calculations';
@@ -13,14 +14,14 @@ const commit = (key: string) => contractSchedule(c).find((i) => i.key === key) a
 const endOf = (s: { start: string; qty: number }) => { const d = new Date(`${s.start}T12:00:00Z`); d.setUTCMonth(d.getUTCMonth() + s.qty - 1); return d.toISOString().slice(0, 7); };
 
 describe('Contrato do apê', () => {
-  it('entrada total = 4.000 + 3 × 3.588,27 = 14.764,81', () => { expect(commit('down_now').amount_cents + series('down_rest').monthly_cents * 3).toBe(1476481); expect(series('down_rest').monthly_cents).toBe(358827); });
-  it('Mensais 01 = 1.400 × 26, fev/2027–mar/2029 = 36.400', () => { const s = series('m1'); expect([s.monthly_cents * s.qty, s.start.slice(0, 7), endOf(s)]).toEqual([3640000, '2027-02', '2029-03']); });
-  it('Mensais 02 = 602,08 × 24, fev/2029–jan/2031 = 14.449,92', () => { const s = series('m2'); expect([s.monthly_cents * s.qty, s.start.slice(0, 7), endOf(s)]).toEqual([1444992, '2029-02', '2031-01']); });
-  it('Custas = 601,06 × 24, jan/2027–dez/2028 = 14.425,44', () => { const s = series('fees'); expect([s.monthly_cents * s.qty, s.start.slice(0, 7), endOf(s)]).toEqual([1442544, '2027-01', '2028-12']); });
-  it('Intermediária 1 = (4.795,09 − 2.000) corrigida ≈ 2.919,95', () => { expect(commit('int1').amount_cents).toBe(291995); });
-  it('Intermediárias 2 e 3 ≈ 5.132,40 cada', () => { expect([commit('int2').amount_cents, commit('int3').amount_cents]).toEqual([513240, 513240]); });
+  it('entrada total = 6.000 + 3 × 3.000 = 15.000', () => { expect(commit('down_now').amount_cents + series('down_rest').monthly_cents * 3).toBe(1500000); expect(series('down_rest').monthly_cents).toBe(300000); });
+  it('Mensais 01 = 1.000 × 24, fev/2027–jan/2029 = 24.000', () => { const s = series('m1'); expect([s.monthly_cents * s.qty, s.start.slice(0, 7), endOf(s)]).toEqual([2400000, '2027-02', '2029-01']); });
+  it('Mensais 02 = 500 × 24, fev/2029–jan/2031 = 12.000', () => { const s = series('m2'); expect([s.monthly_cents * s.qty, s.start.slice(0, 7), endOf(s)]).toEqual([1200000, '2029-02', '2031-01']); });
+  it('Custas = 500 × 24, jan/2027–dez/2028 = 12.000', () => { const s = series('fees'); expect([s.monthly_cents * s.qty, s.start.slice(0, 7), endOf(s)]).toEqual([1200000, '2027-01', '2028-12']); });
+  it('Intermediária 1 = (5.000 − 2.000 de FGTS) corrigida por 9 meses ≈ 3.134,01', () => { expect(commit('int1').amount_cents).toBe(313401); });
+  it('Intermediárias 2 e 3 = 5.000 corrigidas por 14 meses ≈ 5.351,72 cada', () => { expect([commit('int2').amount_cents, commit('int3').amount_cents]).toEqual([535172, 535172]); });
   it('FGTS abate da 1ª para a última sem passar de 2.000', () => { const r = intermediatesAfterFgts(c); expect(r.map((i) => i.fgts)).toEqual([200000, 0, 0]); expect(intermediatesAfterFgts({ ...c, fgts_balance: 1000000 }).reduce((s, i) => s + i.fgts, 0)).toBe(1000000); });
-  it('correção de 6% a.a. contada desde 02/10/2026', () => { expect(corrected(c, 100000, '2027-10-02')).toBe(106000); });
+  it('correção de 6% a.a. contada desde 01/10/2026', () => { expect(corrected(c, 100000, '2027-10-01')).toBe(106000); });
 });
 
 const cat = (id: string, kind: string) => ({ id, household_id: 'h', name: id, kind, monthly_cap_cents: null, created_by: 'u' }) as Row<'categories'>;
@@ -65,9 +66,9 @@ describe('Casos de borda', () => {
     expect(l.rows.map((r) => [r.month, r.balance, r.accumulated])).toEqual([['2029-10', -1000, -1000], ['2029-11', 0, -1000], ['2029-12', -1000, -2000]]);
   });
   it('vencimento 29/30/31 em mês curto vai para o último dia', () => { expect([withDueDay('2027-02-01', 29), withDueDay('2028-02-01', 30), withDueDay('2027-04-01', 31)]).toEqual(['2027-02-28', '2028-02-29', '2027-04-30']); });
-  it('duas parcelas na mesma data (intermediárias 2 e 3) somam no mesmo mês', () => { expect(contractFlow(c).find((r) => r.month === '2027-12-01')?.intermediate).toBe(1026480); });
+  it('duas parcelas na mesma data (intermediárias 2 e 3) somam no mesmo mês', () => { expect(contractFlow(c).find((r) => r.month === '2027-12-01')?.intermediate).toBe(1070344); });
   it('duas parcelas na mesma data aparecem as duas na lista do apê', () => {
-    const s = snap({ property_commitments: [{ id: 'i2', name: 'Intermediária 2', original_date: '2027-12-20', amount_cents: 513240, paid: false, kind: 'intermediaria', counts_in_goal: true }, { id: 'i3', name: 'Intermediária 3', original_date: '2027-12-20', amount_cents: 513240, paid: false, kind: 'intermediaria', counts_in_goal: true }] as never });
+    const s = snap({ property_commitments: [{ id: 'i2', name: 'Intermediária 2', original_date: '2027-12-20', amount_cents: 535172, paid: false, kind: 'intermediaria', counts_in_goal: true }, { id: 'i3', name: 'Intermediária 3', original_date: '2027-12-20', amount_cents: 535172, paid: false, kind: 'intermediaria', counts_in_goal: true }] as never });
     expect(apartmentPayments(s).filter((p) => p.date === '2027-12-20')).toHaveLength(2);
   });
   it('valores com vírgula e ponto de milhar', () => { expect([parseMoney('1.400,00'), parseMoney('1400,5'), parseMoney('1400.50'), parseMoney('12.345.678,90')]).toEqual([140000, 140050, 140050, 1234567890]); });

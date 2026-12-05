@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { CalendarClock, PiggyBank, Target } from 'lucide-react';
+import { CalendarClock, FileText, PiggyBank, Target } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { bigPayment } from '@/lib/apartment-calculations';
 import { ApartmentTimeline } from '@/components/apartment-timeline';
 import { ApartmentFund } from '@/components/apartment-fund';
-import { contractPhases, readContract, spreadsheetContract } from '@/lib/apartment-contract';
+import { contractPhases, readContract } from '@/lib/apartment-contract';
 import { useCasa } from '@/components/app-shell';
 import { PageHeader } from '@/components/page-header';
 import { ApartmentEditor } from '@/components/apartment-editor';
@@ -27,7 +27,8 @@ function Ape() {
   const deadline = goalPayments.at(-1)?.date;
   const current = today();
   const monthsLeft = deadline ? Math.max(1, (Number(deadline.slice(0, 4)) - Number(current.slice(0, 4))) * 12 + Number(deadline.slice(5, 7)) - Number(current.slice(5, 7)) + 1) : 0;
-  const phases = contractPhases(readContract(plan?.assumptions) ?? spreadsheetContract, Object.fromEntries(snapshot.works_progress.map((row) => [row.month, Number(row.measured_pct ?? row.estimated_pct)])));
+  const contract = readContract(plan?.assumptions);
+  const phases = contract ? contractPhases(contract, Object.fromEntries(snapshot.works_progress.map((row) => [row.month, Number(row.measured_pct ?? row.estimated_pct)]))) : [];
   const [tab, setTab] = useState<'resumo' | 'contrato'>('resumo');
   const monthTarget = monthsLeft ? Math.ceil(remaining / monthsLeft) : 0;
   const paidThisMonth = snapshot.financial_payments.filter((p) => (p.commitment_id || p.series_id) && p.payment_date.startsWith(current.slice(0, 7))).reduce((sum, p) => sum + p.amount_cents, 0);
@@ -38,7 +39,13 @@ function Ape() {
     <PageHeader eyebrow="Conquista compartilhada" title="Nosso apê" description="Cada valor, cada data, cada passo até a chave." />
     <Link to="/lista" className="panel mb-4 flex items-center justify-between p-4 text-sm font-medium hover:border-primary">Lista da casa: móveis, eletros e utilidades para comprar<span className="text-primary">Abrir →</span></Link>
     <div className="mb-5 flex gap-2" role="tablist" aria-label="Seções do apê"><Button role="tab" aria-selected={tab === 'resumo'} variant={tab === 'resumo' ? 'default' : 'outline'} onClick={() => setTab('resumo')}>Resumo</Button><Button role="tab" aria-selected={tab === 'contrato'} variant={tab === 'contrato' ? 'default' : 'outline'} onClick={() => setTab('contrato')}>Configurar contrato</Button></div>
-    {tab === 'resumo' ? <>
+    {tab === 'resumo' && !contract ? <>
+    <section className="panel flex flex-col items-start gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex items-start gap-3"><FileText className="mt-0.5 size-5 shrink-0 text-primary" /><p className="font-medium">Cadastre o contrato do seu apê para ver a linha do tempo e as parcelas</p></div>
+      <Button onClick={() => setTab('contrato')}>Cadastrar contrato</Button>
+    </section>
+    <ApartmentFund />
+    </> : tab === 'resumo' ? <>
     <section className="grid gap-4 sm:grid-cols-3">
       <article className="panel p-5"><PiggyBank className="size-5 text-primary" /><p className="mt-4 text-sm text-muted-foreground">Ainda falta</p><p className="metric-value mt-2">{money(remaining)}</p><p className="mt-2 text-xs text-muted-foreground">{money(plan?.saved_today_cents ?? 0)} já guardados de {money(goal)}</p></article>
       <article className="panel p-5"><Target className="size-5 text-primary" /><p className="mt-4 text-sm text-muted-foreground">Guardar este mês</p><p className="metric-value mt-2">{monthsLeft ? money(monthTarget) : '—'}</p>

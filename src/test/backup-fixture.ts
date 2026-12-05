@@ -1,5 +1,6 @@
 import { dataTables, type Snapshot } from '@/lib/casa-types';
-import { spreadsheetContract, contractSchedule } from '@/lib/apartment-contract';
+import { contractSchedule } from '@/lib/apartment-contract';
+import { sampleContract } from './contract-fixture';
 
 export const sourceHouse = '00000000-0000-4000-8000-000000000001';
 export const sourceUser = '00000000-0000-4000-8000-000000000002';
@@ -27,12 +28,12 @@ export function backupFixture(): Snapshot {
   s.card_payment_plan = [{ ...base, id: id(), month: '2026-12-01', amount_cents: 50000, scope: 'personal' }];
   s.card_monthly_payments = [{ ...base, id: id(), card_id: cardId, month: '2026-12-01', amount_cents: 25000, scope: 'personal' }];
   const links: Record<string, string> = {};
-  for (const schedule of contractSchedule(spreadsheetContract)) {
+  for (const schedule of contractSchedule(sampleContract)) {
     const itemId = id(); links[schedule.key] = itemId;
     if (schedule.table === 'commitment') s.property_commitments.push({ ...base, id: itemId, name: schedule.name, amount_cents: schedule.amount_cents, original_date: schedule.date, scenario_date: null, paid: false, kind: schedule.kind, counts_in_goal: schedule.counts_in_goal });
     else s.property_series.push({ ...base, id: itemId, name: schedule.name, monthly_cents: schedule.monthly_cents, qty: schedule.qty, start_original: schedule.start, start_scenario: null, corrected: schedule.corrected, kind: schedule.kind, counts_in_goal: schedule.counts_in_goal, paid: false });
   }
-  s.property_plan = [{ ...base, manual_variable_cents: 153500, saved_today_cents: 100000, count_other_cards: false, count_card_payments: false, scenario: 'original', plan_start_month: null, assumptions: { contract: JSON.parse(JSON.stringify(spreadsheetContract)), contract_ids: links, total_price_cents: spreadsheetContract.price, discount_cents: 250000, keys_date: spreadsheetContract.keys, annual_correction_rate: 0.06, correction_base_month: '2026-10-01', secret_not_allowed: 'nao-exportar' } }];
+  s.property_plan = [{ ...base, manual_variable_cents: 153500, saved_today_cents: 100000, count_other_cards: false, count_card_payments: false, scenario: 'original', plan_start_month: null, assumptions: { contract: JSON.parse(JSON.stringify(sampleContract)), contract_ids: links, total_price_cents: sampleContract.price, discount_cents: 250000, keys_date: sampleContract.keys, annual_correction_rate: 0.06, correction_base_month: '2026-10-01', secret_not_allowed: 'nao-exportar' } }];
   const firstSeries = s.property_series[0];
   if (firstSeries) s.property_series_payments = [{ ...base, series_id: firstSeries.id, month: firstSeries.start_original, paid: true }];
   s.financial_payments = [{ ...base, id: id(), transaction_id: txId, commitment_id: null, series_id: null, installment_no: 1, amount_cents: 10000, payment_date: '2026-12-05' }];

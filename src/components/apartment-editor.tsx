@@ -7,7 +7,7 @@ import { saveContract } from '@/lib/casa.functions';
 import { parseMoney } from '@/lib/finance-inputs';
 import { money, monthLabel } from '@/lib/casa-types';
 import { monthlyLedger } from '@/lib/monthly-ledger';
-import { contractSummary, readContract, spreadsheetContract, type Contract } from '@/lib/apartment-contract';
+import { contractSummary, emptyContract, readContract, type Contract } from '@/lib/apartment-contract';
 
 type Kind = 'money' | 'int' | 'date' | 'pct';
 type Field = { key: keyof Contract; label: string; kind: Kind; hint?: string };
@@ -43,15 +43,17 @@ const groups: { title: string; fields: Field[] }[] = [
 const showMoney = (cents: number) => (cents / 100).toFixed(2).replace('.', ',');
 const showPct = (rate: number) => String(Math.round(rate * 10000) / 100).replace('.', ',');
 const pct = (rate: number) => `${(rate * 100).toFixed(1).replace('.', ',')}%`;
-function toForm(c: Contract) {
+/** Form values for a contract; a new contract leaves zeros blank instead of pre-filling them. */
+function toForm(c: Contract, blankZeros: boolean) {
   const values: Record<string, string> = {};
   for (const group of groups) for (const field of group.fields) {
     const v = c[field.key];
+    if (blankZeros && (v === 0 || v === '')) { values[field.key] = ''; continue; }
     values[field.key] = field.kind === 'money' ? showMoney(Number(v)) : field.kind === 'pct' ? showPct(Number(v)) : String(v);
   }
   return values;
 }
-function parsePct(value: string) { const n = Number(value.trim().replace(',', '.')); if (!Number.isFinite(n) || n < 0 || n > 100) throw new Error('Informe porcentagens entre 0 e 100.'); return n / 100; }
+function parsePct(value: string) { if (!value.trim()) return 0; const n = Number(value.trim().replace(',', '.')); if (!Number.isFinite(n) || n < 0 || n > 100) throw new Error('Informe porcentagens entre 0 e 100.'); return n / 100; }
 
 export function ApartmentEditor({ view, extraCards }: { view: 'details' | 'form'; extraCards?: { label: string; value: string; note?: string | undefined }[] }) {
   const { snapshot, household, role, refresh, userId } = useCasa();
@@ -59,9 +61,10 @@ export function ApartmentEditor({ view, extraCards }: { view: 'details' | 'form'
   const plan = snapshot.property_plan[0];
   const raw = plan?.assumptions;
   const stored = readContract(raw);
-  const base = stored ?? spreadsheetContract;
+  const base = stored ?? emptyContract;
   const discountStored = raw && typeof raw === 'object' && !Array.isArray(raw) && typeof raw['discount_cents'] === 'number' ? raw['discount_cents'] : 0;
-  const [values, setValues] = useState(() => toForm(base));
+  const [initialValues] = useState(() => toForm(base, !stored));
+  const [values, setValues] = useState(initialValues);
   const [useFgts, setUseFgts] = useState(base.use_fgts);
   const [ints, setInts] = useState(() => base.intermediates.map((item) => ({ value: showMoney(item.value), date: item.date })));
   const [extras, setExtras] = useState(() => base.extras.map((item) => ({ name: item.name, amount: showMoney(item.amount), date: item.date })));
@@ -78,9 +81,9 @@ export function ApartmentEditor({ view, extraCards }: { view: 'details' | 'form'
     const c = { ...base, use_fgts: useFgts } as Record<string, unknown>;
     for (const group of groups) for (const field of group.fields) {
       const v = values[field.key] ?? '';
-      if (field.kind === 'money') c[field.key] = parseMoney(v);
+      if (field.kind === 'money') c[field.key] = v.trim() ? parseMoney(v) : 0;
       else if (field.kind === 'pct') c[field.key] = parsePct(v);
-      else if (field.kind === 'int') { const n = Number(v); if (!Number.isInteger(n) || n < 0) throw new Error('Quantidades precisam ser números inteiros.'); c[field.key] = n; }
+      else if (field.kind === 'int') { const n = Number(v.trim() || '0'); if (!Number.isInteger(n) || n < 0) throw new Error('Quantidades precisam ser números inteiros.'); c[field.key] = n; }
       else { if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) throw new Error('Preencha todas as datas.'); c[field.key] = v; }
     }
     c['intermediates'] = ints.map((item) => ({ value: parseMoney(item.value), date: item.date }));
@@ -89,6 +92,10 @@ export function ApartmentEditor({ view, extraCards }: { view: 'details' | 'form'
   }
   let preview: Contract = base; let previewError = '';
   try { preview = build(); } catch (cause) { previewError = cause instanceof Error ? cause.message : ''; }
+  // A brand-new contract starts blank: no error and no "plan closes" line until something is filled in.
+  const pristine = !stored && values === initialValues && ints.length === 0 && extras.length === 0;
+  if (pristine) previewError = '';
+  const showClosing = Boolean(stored) || (!previewError && preview.price > 0);
   const summary = contractSummary(preview, progress);
 
   async function submit(event: React.FormEvent) {
@@ -105,7 +112,7 @@ export function ApartmentEditor({ view, extraCards }: { view: 'details' | 'form'
   if (view === 'details') return <details className="panel mt-6 p-5">
     <summary className="cursor-pointer text-lg font-semibold">Detalhes do contrato</summary>
     <div className="mt-4">
-    <div className="mb-4"><h2 className="text-lg font-semibold">Resumo do contrato</h2><p className="text-sm text-muted-foreground">{stored ? 'Calculado a partir do contrato salvo.' : 'Mostrando os valores da sua planilha. Salve o contrato para criar as parcelas.'} Muda na hora enquanto você edita.</p></div>
+    <div className="mb-4"><h2 className="text-lg font-semibold">Resumo do contrato</h2><p className="text-sm text-muted-foreground">{stored ? 'Calculado a partir do contrato salvo.' : 'Contrato ainda não salvo. Salve o contrato para criar as parcelas.'} Muda na hora enquanto você edita.</p></div>
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
       {extraCards?.map((item) => <div key={item.label}>{card(item.label, item.value, item.note)}</div>)}
       {card('Entrada', money(summary.totals.down))}
@@ -129,12 +136,12 @@ export function ApartmentEditor({ view, extraCards }: { view: 'details' | 'form'
     </div>
   </details>;
   return <section className="mt-6">
-    <p className={`mt-3 text-sm ${summary.closingGap === 0 ? 'text-success' : 'text-destructive'}`}>{summary.closingGap === 0 ? 'O plano fecha no valor do imóvel.' : `O plano não fecha: ${summary.closingGap > 0 ? 'sobram' : 'faltam'} ${money(Math.abs(summary.closingGap))} (entrada + mensais + intermediárias + subsídio + financiamento).`} {ledger.negativeMonths ? `${ledger.negativeMonths} de ${ledger.rows.length} meses no negativo até dez/2029 (mesma conta do Início e da Previsão).` : ''}</p>
+    {showClosing && <p className={`mt-3 text-sm ${summary.closingGap === 0 ? 'text-success' : 'text-destructive'}`}>{summary.closingGap === 0 ? 'O plano fecha no valor do imóvel.' : `O plano não fecha: ${summary.closingGap > 0 ? 'sobram' : 'faltam'} ${money(Math.abs(summary.closingGap))} (entrada + mensais + intermediárias + subsídio + financiamento).`} {ledger.negativeMonths ? `${ledger.negativeMonths} de ${ledger.rows.length} meses no negativo até dez/2029 (mesma conta do Início e da Previsão).` : ''}</p>}
     <form onSubmit={submit} className="mt-7">
       <div className="mb-4"><h2 className="text-lg font-semibold">Contrato do apartamento</h2><p className="text-sm text-muted-foreground">{owner ? 'Se o contrato mudar, altere aqui e salve: as parcelas do apê são refeitas, mantendo as que já têm pagamento.' : 'Só a dona da casa pode alterar o contrato.'}</p></div>
       <fieldset disabled={!owner} className="space-y-6">
         {groups.map((group) => <div key={group.title}><h3 className="mb-3 text-sm font-semibold">{group.title}</h3><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {group.fields.map((field) => <label key={field.key}>{field.label}{field.kind === 'money' ? ' (R$)' : ''}<input type={field.kind === 'date' ? 'date' : 'text'} inputMode={field.kind === 'date' ? undefined : 'decimal'} value={values[field.key] ?? ''} onChange={(event) => setValues({ ...values, [field.key]: event.target.value })} required />{field.hint && <span className="mt-1 block text-xs text-muted-foreground">{field.hint}</span>}</label>)}
+          {group.fields.map((field) => <label key={field.key}>{field.label}{field.kind === 'money' ? ' (R$)' : ''}<input type={field.kind === 'date' ? 'date' : 'text'} inputMode={field.kind === 'date' ? undefined : 'decimal'} value={values[field.key] ?? ''} placeholder={field.kind === 'money' ? '0,00' : field.kind === 'date' ? undefined : '0'} onChange={(event) => setValues({ ...values, [field.key]: event.target.value })} required={field.kind === 'date'} />{field.hint && <span className="mt-1 block text-xs text-muted-foreground">{field.hint}</span>}</label>)}
           {group.title === 'Valor e entrada' && <label className="flex items-center gap-2 self-end"><input type="checkbox" className="size-4" checked={useFgts} onChange={(event) => setUseFgts(event.target.checked)} />Usar FGTS nas intermediárias</label>}
         </div></div>)}
         <div><h3 className="mb-3 text-sm font-semibold">Intermediárias</h3><div className="space-y-3">{ints.map((item, i) => <div key={i} className="grid grid-cols-2 items-end gap-3 rounded-lg border p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:border-0 sm:p-0"><label className="min-w-0">Intermediária {i + 1} (R$)<input inputMode="decimal" value={item.value} onChange={(event) => setInts(ints.map((x, j) => j === i ? { ...x, value: event.target.value } : x))} required /></label><label className="min-w-0">Data<input type="date" className="w-full min-w-0" value={item.date} onChange={(event) => setInts(ints.map((x, j) => j === i ? { ...x, date: event.target.value } : x))} required /></label><Button type="button" variant="ghost" size="icon" className="col-span-2 justify-self-end sm:col-span-1" aria-label={`Remover intermediária ${i + 1}`} onClick={() => setInts(ints.filter((_, j) => j !== i))}><Trash2 /></Button></div>)}

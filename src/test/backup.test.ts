@@ -16,13 +16,13 @@ describe('Backup portátil v1 — sem banco de produção', () => {
     expect(restored.transactions[0]?.id).not.toBe(backupFixture().transactions[0]?.id);
     expect(restored.transactions[0]?.paid_by_user_id).toBe(targetUser);
   });
-  it('preserva soma dos lançamentos, parcelas e entrada de R$ 14.764,81', () => {
+  it('preserva soma dos lançamentos, parcelas e entrada de R$ 15.000,00', () => {
     const source = backupFixture(); let n = 0;
     const dest = restoreBackupForTest(exported(), targetHouse, targetUser, () => `novo-${++n}`);
     expect(dest.transactions.reduce((s, r) => s + r.amount_cents, 0)).toBe(380000);
     expect(dest.property_series.reduce((s, r) => s + r.monthly_cents * r.qty, 0)).toBe(source.property_series.reduce((s, r) => s + r.monthly_cents * r.qty, 0));
     const entry = dest.property_commitments.filter(r => r.kind === 'entrada').reduce((s, r) => s + r.amount_cents, 0) + dest.property_series.filter(r => r.kind === 'entrada').reduce((s, r) => s + r.monthly_cents * r.qty, 0);
-    expect(entry).toBe(1476481);
+    expect(entry).toBe(1500000);
   });
   it('não altera nenhum resultado mensal/acumulado ou cenário da Previsão', () => {
     const source = backupFixture(); let n = 0;

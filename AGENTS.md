@@ -1,33 +1,11 @@
-<!-- LOVABLE:BEGIN -->
-> [!IMPORTANT]
-> This project is connected to [Lovable](https://lovable.dev). Avoid rewriting
-> published git history — force pushing, or rebasing/amending/squashing commits
-> that are already pushed — as it rewrites history on Lovable's side and the
-> user will likely lose their project history.
->
-> Commits you push to the connected branch sync back to Lovable and show up in
-> the editor, so keep the branch in a working state.
+## Infraestrutura
 
-## What Lovable manages
-
-Rules outside this block are the project's own. Change the pieces below in
-Lovable, not by hand. With the [Lovable MCP](https://mcp.lovable.dev)
-connected, `send_message` asks Lovable to do it; otherwise ask the user to
-use the editor.
-
-- **Database.** Do not add or edit `supabase/migrations/` or `drizzle/`.
-  Ask Lovable to change the schema.
-- **Generated files.** Do not edit a file whose header says it is automatically
-  generated.
-- **AI gateway.** Keep model calls on Lovable's gateway, and keep
-  `LOVABLE_API_KEY` out of browser code.
-- **Connectors.** Lovable provides native connectors. `list_connectors` shows
-  which are enabled; `add_connector` only returns the dashboard link. When a
-  connector is enabled, calls go through the connector gateway and need
-  `LOVABLE_API_KEY`. When Lovable does not provide one, users can bring their
-  own key and store it in Secrets.
-- **Secrets.** Lovable manages them. Do not put secret values in the repo.
-<!-- LOVABLE:END -->
+- Banco, login (com autenticador TOTP opcional) e arquivos rodam no Supabase local (Docker), via `npx supabase start`. Nada depende do Lovable.
+- Mudanças de banco: crie um arquivo NOVO em `supabase/migrations/` (nunca edite migrações já aplicadas) e teste com `npx supabase db reset`.
+- `drizzle/` é histórico do Lovable: não use mais.
+- `src/integrations/supabase/types.ts` é gerado: regenere com `npx supabase gen types typescript --local > src/integrations/supabase/types.ts`.
+- Dados reais para popular o banco ficam em `supabase/seed.sql` (fora do Git). O modelo é `supabase/seed.example.sql`.
+- Segredos ficam em `.env` (fora do Git). Só chaves `VITE_*` públicas podem ir ao navegador.
 
 ## Application rules
 - Keep optional MFA enrollment in account settings; only verified factors require a challenge, enforced by the shared client predicate and database assurance helper. This preserves password-only access without bypassing an enabled second factor.
@@ -40,7 +18,7 @@ use the editor.
 - Keep partial payments in the authenticated financial_payments ledger and subtract them from obligations; count cash on its payment date to avoid double counting.
 - Edit plan schedules atomically through the invoker RPC, preserving past or paid installments; stable installment numbers keep apartment payments attached when dates change.
 
-- Suggest expense categories with the AI Gateway default text model, accepting only existing household categories; suggestions never create categories.
+- Suggest expense categories locally from the household's own past transactions; no AI or external service, and suggestions never create categories.
 - Household invite codes are short, hashed, single-use, 7-day invites (email "*"); household size is unlimited by product decision.
 - Remember only the last sign-in email in browser storage (casa-last-email) for convenience; never passwords or financial data.
 - The apartment contract lives in property_plan.assumptions.contract (fields mirror the Premissas sheet); saving it rebuilds commitments/series via stable contract_ids, keeping items with payments. Works interest and Caixa installments are computed in the flow, not stored.

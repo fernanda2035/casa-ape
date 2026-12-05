@@ -10,10 +10,10 @@ describe('Valores do apê', () => {
     expect(() => parseMoney('-10')).toThrow();
   });
   it('não permite um desconto maior que o total', () => {
-    expect(apartmentSchema.safeParse({ household_id: id, total_price_cents: 400000, discount_cents: 400001, saved_today_cents: 0, keys_date: null }).success).toBe(false);
+    expect(apartmentSchema.safeParse({ household_id: id, apartment_id: id, total_price_cents: 400000, discount_cents: 400001, saved_today_cents: 0, keys_date: null }).success).toBe(false);
   });
   it.each(['pre_key', 'post_key'])('salva parcelas na fase %s', (kind) => {
-    expect(seriesSchema.parse({ id, household_id: id, name: 'Parcelas', monthly_cents: 142746, qty: 12, start_original: '2027-02-01', kind, paid: false, counts_in_goal: true, corrected: false }).kind).toBe(kind);
+    expect(seriesSchema.parse({ id, household_id: id, apartment_id: id, name: 'Parcelas', monthly_cents: 142746, qty: 12, start_original: '2027-02-01', kind, paid: false, counts_in_goal: true, corrected: false }).kind).toBe(kind);
   });
 });
 describe('Receitas', () => {

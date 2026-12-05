@@ -9,7 +9,7 @@ import { formatDate, money, today } from '@/lib/casa-types';
 import { parseMoney } from '@/lib/finance-inputs';
 
 export function ApartmentFund() {
-  const { snapshot, userId, household, role, refresh } = useCasa();
+  const { snapshot, userId, household, apartment, role, refresh } = useCasa();
   const save = useServerFn(saveFundEntry);
   const remove = useServerFn(deleteFundEntry);
   const [onlyMine, setOnlyMine] = useState(false);
@@ -30,7 +30,8 @@ export function ApartmentFund() {
   async function submit(event: React.FormEvent) {
     event.preventDefault(); setBusy(true); setError('');
     try {
-      await save({ data: { household_id: household.id, entry_date: date, kind, purpose, description: description.trim() || (kind === 'deposit' ? 'Depósito' : fundPurposes[purpose]), amount_cents: parseMoney(amount), owner_user_id: owner } });
+      if (!apartment) throw new Error('Escolha um planejamento do apê.');
+      await save({ data: { household_id: household.id, apartment_id: apartment.id, entry_date: date, kind, purpose, description: description.trim() || (kind === 'deposit' ? 'Depósito' : fundPurposes[purpose]), amount_cents: parseMoney(amount), owner_user_id: owner } });
       await refresh(); setAmount(''); setDescription('');
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Não foi possível salvar.'); }
     finally { setBusy(false); }

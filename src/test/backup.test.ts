@@ -53,7 +53,7 @@ describe('Backup portátil v1 — sem banco de produção', () => {
   });
   it('rejeita app/versão desconhecidos', () => {
     expect(() => parseBackup({ ...exported(), app: 'outro' })).toThrow();
-    expect(() => parseBackup({ ...exported(), schema_version: 2 })).toThrow();
+    expect(() => parseBackup({ ...exported(), schema_version: 3 })).toThrow();
   });
   it('rejeita arquivos acima de 5 MB', () => {
     expect(() => parseBackupText(' '.repeat(MAX_BACKUP_BYTES + 1))).toThrow('5 MB');

@@ -12,6 +12,7 @@ import { ProfileAvatar } from '@/components/profile-avatar';
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { rememberScreen } from '@/lib/last-screen';
+import { forApartment, householdApartments, lastApartment, pickApartment, rememberApartment } from '@/lib/apartments';
 import { workspaceAreas } from '@/lib/workspace';
 import { EmptyState } from '@/components/empty-state';
 
@@ -27,8 +28,11 @@ const navItems = [
 const titles: Record<string, string> = { '/inicio': 'Início', '/lancar': 'Novo lançamento', '/parcelas': 'Parcelas e planos', '/ape': 'Nosso apê', '/previsao': 'Previsão financeira', '/casa': 'Perfil e casa', '/pessoal': 'Meus gastos', '/lista': 'Lista da casa', '/projetos': 'Meus projetos' };
 
 type CasaContextValue = {
+  /** Scoped to the chosen apartment: Início, Apê and Previsão all count the same plan. */
   snapshot: Snapshot; userId: string; household: Row<'households'>; role: 'owner' | 'partner';
   profile: Row<'profiles'> | null; refresh: () => Promise<unknown>;
+  /** The household's apartment plans, the chosen one (null when none) and how to choose another. */
+  apartments: Row<'apartments'>[]; apartment: Row<'apartments'> | null; selectApartment: (id: string) => void;
 };
 const CasaContext = createContext<CasaContextValue | null>(null);
 export function useCasa() {
@@ -52,6 +56,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [userId, setUserId] = useState('');
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  // ?apto=<id> on /ape picks the apartment; otherwise the last one seen, then the first one.
+  const urlApartment = useRouterState({ select: (state) => {
+    const value = state.location.pathname === '/ape' ? (state.location.search as { apto?: unknown }).apto : undefined;
+    return typeof value === 'string' ? value : null;
+  } });
+  const [chosenApartment, setChosenApartment] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   useEffect(() => { void supabase.auth.getUser().then(({ data }) => setUserId(data.user?.id || '')); }, []);
@@ -80,8 +90,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     if (!data || !household || !userId) return null;
     const membership = data.household_members.find((member) => member.household_id === household.id && member.user_id === userId);
     if (!membership) return null;
-    return { snapshot: data, userId, household, role: membership.role as 'owner' | 'partner', profile: data.profiles.find((item) => item.id === userId) || null, refresh: refetch };
-  }, [data, userId, refetch]);
+    const apartments = householdApartments(data, household.id);
+    const apartmentId = pickApartment(apartments, urlApartment, chosenApartment ?? lastApartment(userId));
+    const selectApartment = (id: string) => { setChosenApartment(id); rememberApartment(userId, id); };
+    return {
+      snapshot: forApartment(data, apartmentId), userId, household, role: membership.role as 'owner' | 'partner', profile: data.profiles.find((item) => item.id === userId) || null, refresh: refetch,
+      apartments, apartment: apartments.find((item) => item.id === apartmentId) ?? null, selectApartment,
+    };
+  }, [data, userId, refetch, urlApartment, chosenApartment]);
+  // Keep what is on screen as the choice, including an apartment opened by link (?apto), so other screens follow it.
+  const shownApartment = value?.apartment?.id ?? null;
+  useEffect(() => { if (userId && shownApartment) { setChosenApartment(shownApartment); rememberApartment(userId, shownApartment); } }, [userId, shownApartment]);
 
   if (assuranceLoading || !userId) return <div className="flex min-h-screen items-center justify-center"><LoaderCircle className="animate-spin text-primary" aria-label="Carregando" /></div>;
   if (required) return <MfaGate onVerified={async () => { await refreshAssurance(); }} />;

@@ -14,7 +14,8 @@ const labels = { sinal: 'Sinal', entrada: 'Entrada', avaliacao: 'Avaliação', c
 const phaseLabels = { pre_key: 'Antes das chaves', post_key: 'Após as chaves', mensal: 'Mensais' } as const;
 
 export function ApartmentPayments() {
-  const { snapshot, household, role, refresh } = useCasa();
+  const { snapshot, household, apartment, role, refresh } = useCasa();
+  const apartmentId = apartment?.id ?? '';
   const saveOne = useServerFn(saveCommitment);
   const saveMany = useServerFn(saveSeries);
   const removeItem = useServerFn(removeApartmentItem);
@@ -32,14 +33,14 @@ export function ApartmentPayments() {
   async function submitOne(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault(); const form = event.currentTarget; const fields = new FormData(form);
     await perform(async () => {
-      const data = commitmentSchema.parse({ id: editing?.id ?? crypto.randomUUID(), household_id: household.id, name: fields.get('name'), kind: fields.get('kind'), amount_cents: parseMoney(String(fields.get('amount'))), original_date: fields.get('date'), paid: fields.get('paid') === 'on', counts_in_goal: fields.get('goal') === 'on' });
+      const data = commitmentSchema.parse({ id: editing?.id ?? crypto.randomUUID(), household_id: household.id, apartment_id: apartmentId, name: fields.get('name'), kind: fields.get('kind'), amount_cents: parseMoney(String(fields.get('amount'))), original_date: fields.get('date'), paid: fields.get('paid') === 'on', counts_in_goal: fields.get('goal') === 'on' });
       await saveOne({ data }); setEditing(null); form.reset();
     }, 'Pagamento salvo.');
   }
   async function submitMany(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault(); const form = event.currentTarget; const fields = new FormData(form);
     await perform(async () => {
-      const data = seriesSchema.parse({ id: editingSeries?.id ?? crypto.randomUUID(), household_id: household.id, name: fields.get('name'), kind: fields.get('kind'), monthly_cents: parseMoney(String(fields.get('amount'))), qty: Number(fields.get('qty')), start_original: `${fields.get('month')}-01`, paid: fields.get('paid') === 'on', counts_in_goal: fields.get('goal') === 'on', corrected: editingSeries?.corrected ?? false });
+      const data = seriesSchema.parse({ id: editingSeries?.id ?? crypto.randomUUID(), household_id: household.id, apartment_id: apartmentId, name: fields.get('name'), kind: fields.get('kind'), monthly_cents: parseMoney(String(fields.get('amount'))), qty: Number(fields.get('qty')), start_original: `${fields.get('month')}-01`, paid: fields.get('paid') === 'on', counts_in_goal: fields.get('goal') === 'on', corrected: editingSeries?.corrected ?? false });
       await saveMany({ data }); setEditingSeries(null); form.reset();
     }, 'Parcelas salvas.');
   }
@@ -73,7 +74,7 @@ export function ApartmentPayments() {
       <div className="mt-5 divide-y">{snapshot.property_series.length === 0 && <p className="py-4 text-sm text-muted-foreground">Nenhuma parcela cadastrada.</p>}{snapshot.property_series.map((item) => <div key={item.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 py-4 sm:grid-cols-[minmax(0,1fr)_auto_auto]"><div className="min-w-0 flex-1"><p className={`break-words font-medium ${item.paid ? 'text-muted-foreground line-through' : ''}`}>{item.name}</p><p className="mt-1 text-xs leading-5 text-muted-foreground">{phaseLabels[item.kind as keyof typeof phaseLabels] ?? item.kind} · {item.qty}x · {monthLabel(item.start_original)} a {monthLabel(addMonths(item.start_original, item.qty - 1))}{item.paid ? ' · Pagas' : ''}</p></div><div className="text-right"><strong className="text-sm">{money(item.monthly_cents)} / mês</strong><p className="mt-1 text-xs text-muted-foreground">{money(item.monthly_cents * item.qty)} base total</p></div>{role === 'owner' && <div className="col-span-2 flex justify-end sm:col-span-1"><Button type="button" variant="ghost" size="icon" title={item.paid ? 'Marcar como pendentes' : 'Marcar todas como pagas'} aria-label={`${item.paid ? 'Desmarcar parcelas de' : 'Marcar pagas'} ${item.name}`} disabled={busy} onClick={() => void perform(() => saveMany({ data: { ...manyPayload(item), paid: !item.paid } }), 'Parcelas atualizadas.')}><Check className={item.paid ? 'text-success' : 'text-muted-foreground'} /></Button><Button type="button" variant="ghost" size="icon" title="Editar parcelas" aria-label={`Editar ${item.name}`} onClick={() => setEditingSeries(item)}><Pencil /></Button><Button type="button" variant="ghost" size="icon" title="Excluir parcelas" aria-label={`Excluir ${item.name}`} onClick={() => deleteItem('property_series', item.id)} disabled={busy}><Trash2 /></Button></div>}</div>)}</div>
     </section>
     {error && <p role="alert" className="mt-4 text-sm text-destructive">{error}</p>}{message && <p role="status" className="mt-4 text-sm text-success">{message}</p>}
-    <section className="mt-8 border-t pt-6"><details><summary className="min-h-11 cursor-pointer text-lg font-semibold">Parcelas e valores pendentes</summary><div className="mt-4 divide-y">{apartmentPayments(snapshot).map((item) => <div key={`${item.target}:${item.id}:${item.installment_no}`} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 py-4"><div className="min-w-0"><p className="break-words font-medium">{item.name}</p><p className="text-xs text-muted-foreground">{item.date.split('-').reverse().join('/')}</p></div><strong className="shrink-0 text-sm">{money(item.amount_cents)}</strong>{role === 'owner' && <div className="col-span-2 flex justify-end"><AdvancePayment target={{ target: item.target, target_id: item.id, installment_no: item.installment_no }} name={item.name} remaining={item.amount_cents} /></div>}</div>)}{apartmentPayments(snapshot).length === 0 && <p className="py-4 text-sm text-muted-foreground">Nenhum pagamento pendente.</p>}</div></details></section>
+    <section className="mt-8 border-t pt-6"><details><summary className="min-h-11 cursor-pointer text-lg font-semibold">Parcelas e valores pendentes</summary><div className="mt-4 divide-y">{apartmentPayments(snapshot, apartment?.id ?? null).map((item) => <div key={`${item.target}:${item.id}:${item.installment_no}`} className="grid grid-cols-[minmax(0,1fr)_auto] gap-3 py-4"><div className="min-w-0"><p className="break-words font-medium">{item.name}</p><p className="text-xs text-muted-foreground">{item.date.split('-').reverse().join('/')}</p></div><strong className="shrink-0 text-sm">{money(item.amount_cents)}</strong>{role === 'owner' && <div className="col-span-2 flex justify-end"><AdvancePayment target={{ target: item.target, target_id: item.id, installment_no: item.installment_no }} name={item.name} remaining={item.amount_cents} /></div>}</div>)}{apartmentPayments(snapshot).length === 0 && <p className="py-4 text-sm text-muted-foreground">Nenhum pagamento pendente.</p>}</div></details></section>
     <PaymentHistory apartment />
   </>;
 }

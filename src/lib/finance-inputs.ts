@@ -7,18 +7,20 @@ export function parseMoney(value: string) {
   return Math.round(Number(normalized) * 100);
 }
 const cents = z.number().int().min(0).max(1_000_000_000_000);
+/** Name of one apartment plan (same limit as the database). */
+export const apartmentNameSchema = z.string().trim().min(1, 'Dê um nome ao planejamento.').max(80, 'Use até 80 caracteres.');
 export const apartmentSchema = z.object({
-  household_id: z.string().uuid(), total_price_cents: cents, discount_cents: cents,
+  household_id: z.string().uuid(), apartment_id: z.string().uuid(), total_price_cents: cents, discount_cents: cents,
   saved_today_cents: cents, keys_date: z.string().date().nullable(),
 }).refine((data) => data.discount_cents <= data.total_price_cents, { message: 'O desconto não pode superar o valor do apartamento.' });
 export const commitmentSchema = z.object({
-  id: z.string().uuid(), household_id: z.string().uuid(), name: z.string().trim().min(1).max(160),
+  id: z.string().uuid(), household_id: z.string().uuid(), apartment_id: z.string().uuid(), name: z.string().trim().min(1).max(160),
   amount_cents: cents, original_date: z.string().date(),
   kind: z.enum(['sinal', 'entrada', 'avaliacao', 'custas', 'intermediaria', 'chaves']),
   paid: z.boolean(), counts_in_goal: z.boolean(),
 });
 export const seriesSchema = z.object({
-  id: z.string().uuid(), household_id: z.string().uuid(), name: z.string().trim().min(1).max(160),
+  id: z.string().uuid(), household_id: z.string().uuid(), apartment_id: z.string().uuid(), name: z.string().trim().min(1).max(160),
   monthly_cents: cents, qty: z.number().int().min(1).max(600),
   start_original: z.string().date().refine((date) => date.endsWith('-01')),
   kind: z.enum(['pre_key', 'post_key', 'mensal']), paid: z.boolean(), counts_in_goal: z.boolean(),

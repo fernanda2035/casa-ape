@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useServerFn } from '@tanstack/react-start';
 import { LoaderCircle, Plus, Save, Trash2 } from 'lucide-react';
 import { useCasa } from './app-shell';
+import { apartmentPlan } from '@/lib/apartment-calculations';
 import { Button } from './ui/button';
 import { saveContract } from '@/lib/casa.functions';
 import { parseMoney } from '@/lib/finance-inputs';
@@ -56,9 +57,9 @@ function toForm(c: Contract, blankZeros: boolean) {
 function parsePct(value: string) { if (!value.trim()) return 0; const n = Number(value.trim().replace(',', '.')); if (!Number.isFinite(n) || n < 0 || n > 100) throw new Error('Informe porcentagens entre 0 e 100.'); return n / 100; }
 
 export function ApartmentEditor({ view, extraCards }: { view: 'details' | 'form'; extraCards?: { label: string; value: string; note?: string | undefined }[] }) {
-  const { snapshot, household, role, refresh, userId } = useCasa();
+  const { snapshot, household, apartment, role, refresh, userId } = useCasa();
   const ledger = useMemo(() => monthlyLedger(snapshot, userId), [snapshot, userId]);
-  const plan = snapshot.property_plan[0];
+  const plan = apartmentPlan(snapshot, apartment?.id);
   const raw = plan?.assumptions;
   const stored = readContract(raw);
   const base = stored ?? emptyContract;
@@ -101,7 +102,8 @@ export function ApartmentEditor({ view, extraCards }: { view: 'details' | 'form'
   async function submit(event: React.FormEvent) {
     event.preventDefault(); setBusy(true); setError(''); setMessage('');
     try {
-      await save({ data: { household_id: household.id, contract: build(), saved_today_cents: parseMoney(saved), discount_cents: parseMoney(discount) } });
+      if (!apartment) throw new Error('Escolha um planejamento do apê.');
+      await save({ data: { household_id: household.id, apartment_id: apartment.id, contract: build(), saved_today_cents: parseMoney(saved), discount_cents: parseMoney(discount) } });
       await refresh(); setMessage('Contrato salvo. As parcelas do apê foram atualizadas.');
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Não foi possível salvar.'); }
     finally { setBusy(false); }

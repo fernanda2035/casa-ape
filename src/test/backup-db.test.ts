@@ -4,11 +4,26 @@
 import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { backupTables, rowSpecs, backupSpec, type FieldSpec } from '@/lib/backup-schema';
+import { apartmentScopedTables, backupTables, backupTablesV1, rowSpecs, backupSpec, backupSpecV1, type Backup, type FieldSpec } from '@/lib/backup-schema';
 import { exportBackup } from '@/lib/backup';
 import { monthlyLedger } from '@/lib/monthly-ledger';
 import type { Snapshot } from '@/lib/casa-types';
-import { backupFixture, sourceHouse, sourceUser, targetHouse, targetUser, partnerUser } from './backup-fixture';
+import { backupFixture, sourceHouse, sourceUser, targetHouse, targetUser, partnerUser, sourceApartment } from './backup-fixture';
+
+/** The backup part of the apartments migration (functions only; the mock tables below stand in for the schema). */
+function backupV2Sql() {
+  const sql = readFileSync('supabase/migrations/20261126000016_apartments.sql', 'utf8');
+  const start = sql.indexOf('-- >>> backup v2'); const end = sql.indexOf('-- <<< backup v2');
+  if (start < 0 || end < start) throw new Error('Trecho do backup v2 não encontrado na migração.');
+  return sql.slice(start, end);
+}
+/** The same household as a version 1 file: no apartments table and no apartment_id. */
+function asV1(backup: Backup) {
+  const data = Object.fromEntries(backupTablesV1.map(t => [t, backup.data[t].map(row => {
+    const { apartment_id: _ignored, ...rest } = row; return (apartmentScopedTables as readonly string[]).includes(t) ? rest : row;
+  })]));
+  return { app: 'casa-ape', schema_version: 1, exported_at: backup.exported_at, data };
+}
 
 const db = new PGlite();
 const portable = () => exportBackup(backupFixture(), sourceHouse, sourceUser, '2026-12-05T20:20:00.000Z');
@@ -60,6 +75,7 @@ beforeAll(async () => {
   }
   await db.exec(readFileSync('drizzle/migrations/0008_portable_household_backup_v1.sql', 'utf8'));
   await db.exec(readFileSync('drizzle/migrations/0009_backup_import_static_commands.sql', 'utf8'));
+  await db.exec(backupV2Sql());
   await db.query('INSERT INTO public.households(id,name,created_by) VALUES($1,$2,$3)', [targetHouse, 'Destino vazio', targetUser]);
   await db.query('INSERT INTO public.household_members VALUES($1,$2,$3)', [targetHouse, targetUser, 'owner']);
   await db.exec('SET ROLE authenticated'); await signIn(targetUser);
@@ -104,8 +120,9 @@ describe('RPC real executada só em PostgreSQL local descartável', () => {
     expect(await readDestination()).toEqual(before);
   });
   it('usa exatamente a mesma especificação que o Zod e esconde a revisão interna', async () => {
-    const spec = await db.query<{ value: unknown }>('SELECT public.backup_spec_v1() AS value');
-    expect(spec.rows[0]?.value).toEqual(backupSpec);
+    const spec = await db.query<{ v1: unknown; v2: unknown }>('SELECT public.backup_spec_v1() AS v1, public.backup_spec_v2() AS v2');
+    expect(spec.rows[0]?.v1).toEqual(backupSpecV1);
+    expect(spec.rows[0]?.v2).toEqual(backupSpec);
     await expect(db.query('SELECT public._household_revision($1)', [targetHouse])).rejects.toThrow('permission denied');
   });
   it('a leitura da casa nunca retorna id nem created_by', async () => {
@@ -174,6 +191,47 @@ describe('RPC real executada só em PostgreSQL local descartável', () => {
     await db.exec('RESET ROLE');
     await db.query('DELETE FROM public.household_members WHERE user_id=$1', [partnerUser]);
     await db.exec('SET ROLE authenticated'); await signIn(targetUser);
+  });
+  it('importa um backup v1 criando o apê "Meu apê" com tudo dentro', async () => {
+    const v1 = asV1(portable());
+    expect(v1.data).not.toHaveProperty('apartments');
+    const state = await readDestination();
+    await db.query('SELECT public.import_household_backup($1,$2::jsonb,$3,$4)', [targetHouse, JSON.stringify(v1), state.revision, 'SUBSTITUIR']);
+    const { rows } = await readDestination();
+    expect(rows.apartments).toHaveLength(1);
+    expect(rows.apartments[0]?.name).toBe('Meu apê');
+    const apartmentId = rows.apartments[0]?.id;
+    for (const t of apartmentScopedTables) {
+      expect(rows[t].length).toBe(v1.data[t]?.length);
+      expect(rows[t].every(row => row.apartment_id === apartmentId)).toBe(true);
+    }
+    expect(monthlyLedger(rows, targetUser)).toEqual(monthlyLedger(backupFixture(), sourceUser));
+  });
+  it('mantém dois apês separados ao exportar e importar', async () => {
+    const two = backupFixture();
+    const other = '00000000-0000-4000-8000-000000000007';
+    two.apartments.push({ id: other, household_id: sourceHouse, name: 'Apê da praia', created_by: sourceUser, created_at: '2026-12-05T21:00:00.000Z' });
+    two.property_plan.push({ ...two.property_plan[0]!, apartment_id: other, saved_today_cents: 777, assumptions: {} });
+    two.apartment_fund_entries.push({ ...two.apartment_fund_entries[0]!, id: '00000000-0000-4000-8000-000000000008', apartment_id: other, amount_cents: 1234, description: 'Praia' });
+    const backup = exportBackup(two, sourceHouse, sourceUser, '2026-12-05T20:20:00.000Z');
+    const state = await readDestination();
+    await db.query('SELECT public.import_household_backup($1,$2::jsonb,$3,$4)', [targetHouse, JSON.stringify(backup), state.revision, 'SUBSTITUIR']);
+    const { rows } = await readDestination();
+    const beach = rows.apartments.find(a => a.name === 'Apê da praia'); const mine = rows.apartments.find(a => a.name === 'Meu apê');
+    expect(beach && mine && beach.id !== mine.id).toBe(true);
+    expect(rows.property_plan.find(p => p.apartment_id === beach?.id)?.saved_today_cents).toBe(777);
+    expect(rows.apartment_fund_entries.filter(e => e.apartment_id === beach?.id).map(e => e.description)).toEqual(['Praia']);
+    expect(rows.property_commitments.every(c => c.apartment_id === mine?.id)).toBe(true);
+    expect(rows.property_series_payments.every(p => p.apartment_id === mine?.id)).toBe(true);
+    expect(sourceApartment).not.toBe(mine?.id);
+  });
+  it('recusa parcela paga ligada a outro apê', async () => {
+    const b = portable();
+    b.data.apartments.push({ id: 'apartments-2', created_by: 'eu', name: 'Outro' });
+    const paid = b.data.property_series_payments[0]; if (!paid) throw new Error('Fixture inválida');
+    paid['apartment_id'] = 'apartments-2';
+    const state = await readDestination();
+    await expect(db.query('SELECT public.import_household_backup($1,$2::jsonb,$3,$4)', [targetHouse, JSON.stringify(b), state.revision, 'SUBSTITUIR'])).rejects.toThrow('outro apê');
   });
   it('impede substituir uma casa com mais de um membro', async () => {
     await db.exec('RESET ROLE');

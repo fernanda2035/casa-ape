@@ -1,9 +1,20 @@
 import { addMonths } from './casa-calculations';
 import type { Snapshot } from './casa-types';
 import { paidFor } from './payment-calculations';
+import { forApartment } from './apartments';
 
-export function apartmentPayments(snapshot: Snapshot) {
-  const plan = snapshot.property_plan[0];
+/** The contract of the chosen apartment (one per apartment); null when it has none yet. */
+export function apartmentPlan(snapshot: Snapshot, apartmentId: string | null | undefined) {
+  return apartmentId ? snapshot.property_plan.find((plan) => plan.apartment_id === apartmentId) ?? null : null;
+}
+
+/**
+ * Pending payments of one apartment. With `apartmentId`, rows of other apartments are ignored;
+ * without it, the snapshot must already be scoped with forApartment (as the app context does).
+ */
+export function apartmentPayments(snapshot: Snapshot, apartmentId?: string | null) {
+  if (apartmentId !== undefined) snapshot = forApartment(snapshot, apartmentId);
+  const plan = snapshot.property_plan.length === 1 ? snapshot.property_plan[0] : undefined;
   const originals = [...snapshot.property_commitments.filter((item) => item.kind !== 'chaves').map((item) => item.original_date), ...snapshot.property_series.filter((item) => item.kind !== 'post_key').map((item) => item.start_original)].sort();
   const originalStart = originals[0];
   const offset = plan?.scenario === 'adiado' && plan.plan_start_month && originalStart

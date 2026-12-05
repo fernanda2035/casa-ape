@@ -21,6 +21,8 @@ DECLARE
   nome      text := 'Seu nome';
   casa      uuid := '00000000-0000-4000-8000-0000000000aa';
   nome_casa text := 'Nossa casa';
+  ape       uuid := '00000000-0000-4000-8000-0000000000bb';
+  nome_ape  text := 'Meu apê';
   c         uuid;  -- auxiliar
   plano     uuid;
   i         int;
@@ -84,5 +86,7 @@ BEGIN
     (casa, 'Panelas', 'Cozinha', 2, 40000, NULL, eu);
 
   -- ── Apê (o contrato completo é mais fácil de preencher pela tela Apê) ──
-  INSERT INTO public.property_plan (household_id, saved_today_cents, created_by) VALUES (casa, 1000000, eu);
+  -- Cada planejamento de apê é uma linha em apartments; dá para ter vários na mesma casa.
+  INSERT INTO public.apartments (id, household_id, name, created_by) VALUES (ape, casa, nome_ape, eu);
+  INSERT INTO public.property_plan (household_id, apartment_id, saved_today_cents, created_by) VALUES (casa, ape, 1000000, eu);
 END $$;

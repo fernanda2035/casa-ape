@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { createFileRoute, Link } from '@tanstack/react-router';
-import { CalendarClock, FileText, PiggyBank, Target } from 'lucide-react';
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import { Building2, CalendarClock, FileText, PiggyBank, Target } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { bigPayment } from '@/lib/apartment-calculations';
 import { ApartmentTimeline } from '@/components/apartment-timeline';
@@ -11,15 +11,35 @@ import { PageHeader } from '@/components/page-header';
 import { ApartmentEditor } from '@/components/apartment-editor';
 import { ApartmentPayments } from '@/components/apartment-payments';
 import { formatDate, money, monthLabel, today } from '@/lib/casa-types';
-import { apartmentPayments } from '@/lib/apartment-calculations';
+import { apartmentPayments, apartmentPlan } from '@/lib/apartment-calculations';
+import { ApartmentManager, ApartmentSwitcher } from '@/components/apartment-switcher';
+import { EmptyState } from '@/components/empty-state';
 
 export const Route = createFileRoute('/_authenticated/_app/ape')({
   head: () => ({ meta: [{ title: 'Nosso apê | Casa & Apê' }, { name: 'description', content: 'Valores do apartamento, descontos, entrada, documentação e parcelas antes e após as chaves.' }, { property: 'og:title', content: 'Nosso apê | Casa & Apê' }, { property: 'og:description', content: 'Planejamento de cada pagamento do apartamento.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' }] }),
+  // ?apto=<id> opens one apartment plan; anything else is ignored and the app picks the last one seen.
+  validateSearch: (search: Record<string, unknown>): { apto?: string } => {
+    const apto = search['apto'];
+    return typeof apto === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(apto) ? { apto } : {};
+  },
   component: Ape,
 });
 function Ape() {
-  const { snapshot } = useCasa();
-  const plan = snapshot.property_plan[0];
+  const { apartment, role } = useCasa();
+  const navigate = useNavigate();
+  const open = (id: string | null) => { void navigate({ to: '/ape', search: id ? { apto: id } : {} }); };
+  return <>
+    <PageHeader eyebrow="Conquista compartilhada" title="Nosso apê" description="Cada valor, cada data, cada passo até a chave." />
+    <Link to="/lista" className="panel mb-4 flex items-center justify-between p-4 text-sm font-medium hover:border-primary">Lista da casa: móveis, eletros e utilidades para comprar<span className="text-primary">Abrir →</span></Link>
+    <div className="mb-5 flex flex-wrap items-center justify-between gap-3"><ApartmentSwitcher onSelect={open} /><ApartmentManager onOpen={open} /></div>
+    {apartment ? <ApartmentPlan key={apartment.id} /> : <EmptyState icon={Building2} title="Nenhum planejamento de apê" description={role === 'owner' ? 'Crie um planejamento para cadastrar o contrato, as parcelas e a caixinha.' : 'A pessoa responsável pela casa pode criar um planejamento.'} />}
+  </>;
+}
+
+/** One apartment plan; the context snapshot is already scoped to it. */
+function ApartmentPlan() {
+  const { snapshot, apartment } = useCasa();
+  const plan = apartmentPlan(snapshot, apartment?.id);
   const payments = apartmentPayments(snapshot);
   const goalPayments = payments.filter((item) => item.counts_in_goal);
   const goal = goalPayments.reduce((sum, item) => sum + item.amount_cents, 0);
@@ -36,8 +56,6 @@ function Ape() {
   const next = bigPayment(payments, current);
   const days = next ? Math.round((Date.parse(`${next.date.slice(0, 10)}T12:00:00Z`) - Date.parse(`${current}T12:00:00Z`)) / 86400000) : 0;
   return <>
-    <PageHeader eyebrow="Conquista compartilhada" title="Nosso apê" description="Cada valor, cada data, cada passo até a chave." />
-    <Link to="/lista" className="panel mb-4 flex items-center justify-between p-4 text-sm font-medium hover:border-primary">Lista da casa: móveis, eletros e utilidades para comprar<span className="text-primary">Abrir →</span></Link>
     <div className="mb-5 flex gap-2" role="tablist" aria-label="Seções do apê"><Button role="tab" aria-selected={tab === 'resumo'} variant={tab === 'resumo' ? 'default' : 'outline'} onClick={() => setTab('resumo')}>Resumo</Button><Button role="tab" aria-selected={tab === 'contrato'} variant={tab === 'contrato' ? 'default' : 'outline'} onClick={() => setTab('contrato')}>Configurar contrato</Button></div>
     {tab === 'resumo' && !contract ? <>
     <section className="panel flex flex-col items-start gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">

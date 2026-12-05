@@ -10,6 +10,7 @@ import { parseMoney } from '@/lib/finance-inputs';
 import { money, today, type Row } from '@/lib/casa-types';
 import { homeListSummary, itemCost } from '@/lib/home-items';
 import { monthsBetween, readContract } from '@/lib/apartment-contract';
+import { apartmentPlan } from '@/lib/apartment-calculations';
 
 export const Route = createFileRoute('/_authenticated/_app/lista')({
   head: () => ({ meta: [{ title: 'Lista da casa | Casa & Apê' }, { name: 'description', content: 'Móveis, eletrodomésticos e utilidades para comprar para o apê, por prioridade.' }, { property: 'og:title', content: 'Lista da casa | Casa & Apê' }, { property: 'og:description', content: 'Planeje as compras da casa nova.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' }] }),
@@ -32,7 +33,7 @@ function safeLink(link: string | null | undefined): string | null {
 }
 
 function Lista() {
-  const { snapshot, household, refresh, role } = useCasa();
+  const { snapshot, household, apartment, refresh, role } = useCasa();
   const saveSaved = useServerFn(setHomeListSaved);
   const [savedText, setSavedText] = useState(((household.home_list_saved_cents ?? 0) / 100).toFixed(2).replace('.', ','));
   const [storeFilter, setStoreFilter] = useState('');
@@ -45,7 +46,7 @@ function Lista() {
   const [editing, setEditing] = useState<Row<'home_items'> | 'new' | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const contract = readContract(snapshot.property_plan[0]?.assumptions);
+  const contract = readContract(apartmentPlan(snapshot, apartment?.id)?.assumptions);
   const keys = contract?.keys;
   const monthsLeft = keys ? Math.max(1, monthsBetween(today(), keys)) : 0;
   const summary = homeListSummary(items, upTo, monthsLeft, household.home_list_saved_cents ?? 0);

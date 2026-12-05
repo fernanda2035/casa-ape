@@ -3,7 +3,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { dataTables, type Snapshot } from './casa-types';
 import { z } from 'zod';
-import { apartmentSchema, commitmentSchema, incomeSchema, seriesSchema } from './finance-inputs';
+import { apartmentNameSchema, apartmentSchema, commitmentSchema, incomeSchema, seriesSchema } from './finance-inputs';
 
 export const getSnapshot = createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).handler(async ({context}) => {
 
@@ -50,33 +50,33 @@ export const deleteEntry = createServerFn({method:'POST'}).middleware([requireSu
 });
 
 export const saveApartment = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(apartmentSchema).handler(async ({ context, data }) => {
-  const { data: existing, error: readError } = await context.supabase.from('property_plan').select('*').eq('household_id', data.household_id).maybeSingle();
+  const { data: existing, error: readError } = await context.supabase.from('property_plan').select('*').eq('household_id', data.household_id).eq('apartment_id', data.apartment_id).maybeSingle();
   if (readError) throw new Error('Não foi possível carregar o plano do apê.');
   const old = existing?.assumptions;
   const assumptions = { ...(old && typeof old === 'object' && !Array.isArray(old) ? old : {}), total_price_cents: data.total_price_cents, discount_cents: data.discount_cents, keys_date: data.keys_date };
   const payload = { saved_today_cents: data.saved_today_cents, assumptions };
   const result = existing
-    ? await context.supabase.from('property_plan').update(payload).eq('household_id', data.household_id).select('household_id').single()
-    : await context.supabase.from('property_plan').insert({ ...payload, household_id: data.household_id, created_by: context.userId }).select('household_id').single();
+    ? await context.supabase.from('property_plan').update(payload).eq('household_id', data.household_id).eq('apartment_id', data.apartment_id).select('apartment_id').single()
+    : await context.supabase.from('property_plan').insert({ ...payload, household_id: data.household_id, apartment_id: data.apartment_id, created_by: context.userId }).select('apartment_id').single();
   if (result.error) throw new Error('Não foi possível salvar. Somente a dona pode alterar o apê.');
   return true;
 });
 
 export const saveCommitment = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(commitmentSchema).handler(async ({ context, data }) => {
-  const { data: existing, error: readError } = await context.supabase.from('property_commitments').select('id').eq('id', data.id).eq('household_id', data.household_id).maybeSingle();
+  const { data: existing, error: readError } = await context.supabase.from('property_commitments').select('id').eq('id', data.id).eq('household_id', data.household_id).eq('apartment_id', data.apartment_id).maybeSingle();
   if (readError) throw new Error('Não foi possível carregar o pagamento.');
   const result = existing
-    ? await context.supabase.from('property_commitments').update(data).eq('id', data.id).eq('household_id', data.household_id).select('id').single()
+    ? await context.supabase.from('property_commitments').update(data).eq('id', data.id).eq('household_id', data.household_id).eq('apartment_id', data.apartment_id).select('id').single()
     : await context.supabase.from('property_commitments').insert({ ...data, created_by: context.userId }).select('id').single();
   if (result.error) throw new Error('Não foi possível salvar o pagamento. Confira sua permissão.');
   return true;
 });
 
 export const saveSeries = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(seriesSchema).handler(async ({ context, data }) => {
-  const { data: existing, error: readError } = await context.supabase.from('property_series').select('id').eq('id', data.id).eq('household_id', data.household_id).maybeSingle();
+  const { data: existing, error: readError } = await context.supabase.from('property_series').select('id').eq('id', data.id).eq('household_id', data.household_id).eq('apartment_id', data.apartment_id).maybeSingle();
   if (readError) throw new Error('Não foi possível carregar as parcelas.');
   const result = existing
-    ? await context.supabase.from('property_series').update(data).eq('id', data.id).eq('household_id', data.household_id).select('id').single()
+    ? await context.supabase.from('property_series').update(data).eq('id', data.id).eq('household_id', data.household_id).eq('apartment_id', data.apartment_id).select('id').single()
     : await context.supabase.from('property_series').insert({ ...data, created_by: context.userId }).select('id').single();
   if (result.error) throw new Error('Não foi possível salvar as parcelas. Confira sua permissão.');
   return true;
@@ -85,6 +85,25 @@ export const saveSeries = createServerFn({ method: 'POST' }).middleware([require
 export const removeApartmentItem = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(z.object({ id: z.string().uuid(), table: z.enum(['property_commitments', 'property_series']) })).handler(async ({ context, data }) => {
   const { data: removed, error } = await context.supabase.from(data.table).delete().eq('id', data.id).select('id');
   if (error || !removed?.length) throw new Error('Não foi possível excluir este pagamento.');
+  return true;
+});
+
+const apartmentOwnerOnly = 'Só a pessoa responsável pela casa pode criar, renomear ou excluir planejamentos do apê.';
+/** New apartment plan; its contract starts empty. RLS lets only the household owner insert. */
+export const createApartment = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(z.object({ household_id: z.string().uuid(), name: apartmentNameSchema })).handler(async ({ context, data }) => {
+  const { data: row, error } = await context.supabase.from('apartments').insert({ household_id: data.household_id, name: data.name, created_by: context.userId }).select('id').single();
+  if (error || !row) throw new Error(apartmentOwnerOnly);
+  return row.id;
+});
+export const renameApartment = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(z.object({ id: z.string().uuid(), name: apartmentNameSchema })).handler(async ({ context, data }) => {
+  const { data: rows, error } = await context.supabase.from('apartments').update({ name: data.name }).eq('id', data.id).select('id');
+  if (error || !rows?.length) throw new Error(apartmentOwnerOnly);
+  return true;
+});
+/** Deletes the plan; the database cascades its contract, schedule, payments, works and fund. */
+export const deleteApartment = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(z.object({ id: z.string().uuid() })).handler(async ({ context, data }) => {
+  const { data: rows, error } = await context.supabase.from('apartments').delete().eq('id', data.id).select('id');
+  if (error || !rows?.length) throw new Error(apartmentOwnerOnly);
   return true;
 });
 
@@ -119,7 +138,7 @@ export const createInviteCode = createServerFn({method:'POST'}).middleware([requ
 const contractCents = z.number().int().min(0).max(1_000_000_000_000);
 const contractDate = z.string().date();
 const contractSchema = z.object({
-  household_id: z.string().uuid(), saved_today_cents: contractCents, discount_cents: contractCents,
+  household_id: z.string().uuid(), apartment_id: z.string().uuid(), saved_today_cents: contractCents, discount_cents: contractCents,
   contract: z.object({
     price: contractCents, down_total: contractCents, down_now: contractCents, down_now_date: contractDate, down_rest_qty: z.number().int().min(0).max(120), down_rest_start: contractDate,
     m1_value: contractCents, m1_qty: z.number().int().min(0).max(240), m1_start: contractDate, m2_value: contractCents, m2_qty: z.number().int().min(0).max(240), m2_start: contractDate,
@@ -138,7 +157,8 @@ export const saveContract = createServerFn({ method: 'POST' }).middleware([requi
   const { contractSchedule } = await import('./apartment-contract');
   const db = context.supabase;
   const h = data.household_id;
-  const { data: existing, error: readError } = await db.from('property_plan').select('*').eq('household_id', h).maybeSingle();
+  const apt = data.apartment_id;
+  const { data: existing, error: readError } = await db.from('property_plan').select('*').eq('household_id', h).eq('apartment_id', apt).maybeSingle();
   if (readError) throw new Error('Não foi possível carregar o plano do apê.');
   const old = existing?.assumptions && typeof existing.assumptions === 'object' && !Array.isArray(existing.assumptions) ? existing.assumptions as Record<string, unknown> : {};
   const oldIds = (old['contract_ids'] && typeof old['contract_ids'] === 'object' ? old['contract_ids'] : {}) as Record<string, string>;
@@ -148,8 +168,8 @@ export const saveContract = createServerFn({ method: 'POST' }).middleware([requi
     const id = oldIds[item.key] ?? crypto.randomUUID();
     ids[item.key] = id;
     const { error } = item.table === 'commitment'
-      ? await db.from('property_commitments').upsert({ id, household_id: h, name: item.name, kind: item.kind, amount_cents: item.amount_cents, original_date: item.date, counts_in_goal: item.counts_in_goal, created_by: context.userId })
-      : await db.from('property_series').upsert({ id, household_id: h, name: item.name, kind: item.kind, monthly_cents: item.monthly_cents, qty: item.qty, start_original: item.start, corrected: item.corrected, counts_in_goal: item.counts_in_goal, created_by: context.userId });
+      ? await db.from('property_commitments').upsert({ id, household_id: h, apartment_id: apt, name: item.name, kind: item.kind, amount_cents: item.amount_cents, original_date: item.date, counts_in_goal: item.counts_in_goal, created_by: context.userId })
+      : await db.from('property_series').upsert({ id, household_id: h, apartment_id: apt, name: item.name, kind: item.kind, monthly_cents: item.monthly_cents, qty: item.qty, start_original: item.start, corrected: item.corrected, counts_in_goal: item.counts_in_goal, created_by: context.userId });
     if (error) fail();
   }
   for (const [key, id] of Object.entries(oldIds)) {
@@ -157,14 +177,14 @@ export const saveContract = createServerFn({ method: 'POST' }).middleware([requi
     const { data: payments } = await db.from('financial_payments').select('id').or(`commitment_id.eq.${id},series_id.eq.${id}`).limit(1);
     const { data: monthsPaid } = await db.from('property_series_payments').select('series_id').eq('series_id', id).eq('paid', true).limit(1);
     if (payments?.length || monthsPaid?.length) { ids[key] = id; continue; }
-    await db.from('property_commitments').delete().eq('id', id).eq('paid', false);
-    await db.from('property_series').delete().eq('id', id).eq('paid', false);
+    await db.from('property_commitments').delete().eq('id', id).eq('apartment_id', apt).eq('paid', false);
+    await db.from('property_series').delete().eq('id', id).eq('apartment_id', apt).eq('paid', false);
   }
   const assumptions = { ...old, contract: data.contract, contract_ids: ids, total_price_cents: data.contract.price, discount_cents: data.discount_cents, keys_date: data.contract.keys, annual_correction_rate: data.contract.correction_rate, correction_base_month: `${data.contract.down_now_date.slice(0, 7)}-01` };
   const payload = { saved_today_cents: data.saved_today_cents, assumptions };
   const result = existing
-    ? await db.from('property_plan').update(payload).eq('household_id', h).select('household_id').single()
-    : await db.from('property_plan').insert({ ...payload, household_id: h, created_by: context.userId }).select('household_id').single();
+    ? await db.from('property_plan').update(payload).eq('household_id', h).eq('apartment_id', apt).select('apartment_id').single()
+    : await db.from('property_plan').insert({ ...payload, household_id: h, apartment_id: apt, created_by: context.userId }).select('apartment_id').single();
   if (result.error) fail();
   return true;
 });
@@ -221,7 +241,7 @@ export const setOpeningBalance = createServerFn({ method: 'POST' }).middleware([
 });
 
 export const saveFundEntry = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(z.object({
-  household_id: z.string().uuid(), entry_date: z.string().date(), kind: z.enum(['deposit', 'expense']),
+  household_id: z.string().uuid(), apartment_id: z.string().uuid(), entry_date: z.string().date(), kind: z.enum(['deposit', 'expense']),
   purpose: z.enum(['pagamento', 'moveis', 'eletro', 'conserto', 'outro']), description: z.string().trim().min(1).max(200),
   amount_cents: z.number().int().min(1).max(100_000_000_000), owner_user_id: z.string().uuid(),
 })).handler(async ({ context, data }) => {

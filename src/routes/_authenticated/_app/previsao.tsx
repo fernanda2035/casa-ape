@@ -9,7 +9,8 @@ import { useState } from 'react';
 import { ForecastChart, type Milestone } from '@/components/forecast-chart';
 import { readContract } from '@/lib/apartment-contract';
 import { money, monthLabel, monthOf, today } from '@/lib/casa-types';
-import { apartmentPayments } from '@/lib/apartment-calculations';
+import { apartmentPayments, apartmentPlan } from '@/lib/apartment-calculations';
+import { ApartmentSwitcher } from '@/components/apartment-switcher';
 import { transactionRemaining } from '@/lib/payment-calculations';
 
 export const Route = createFileRoute('/_authenticated/_app/previsao')({
@@ -19,7 +20,7 @@ export const Route = createFileRoute('/_authenticated/_app/previsao')({
 type Scenario = 'mine' | 'partner' | 'raise';
 const scenarioNames: Record<Scenario, string> = { mine: 'Só minha renda', partner: 'Com renda do parceiro', raise: 'Com reajuste salarial anual' };
 function Previsao() {
-  const { snapshot, userId } = useCasa();
+  const { snapshot, userId, apartment: chosen } = useCasa();
   const start = monthOf(today()).slice(0,7);
   const [scenario, setScenario] = useState<Scenario>('partner');
   const [raiseText, setRaiseText] = useState('5');
@@ -29,11 +30,12 @@ function Previsao() {
   const ledger = scenarios.find((item) => item.key === scenario)!.ledger;
   const apartment = apartmentPayments(snapshot);
   const rows = ledger.rows.filter((row)=>row.month>=start).map((row)=>({month:`${row.month}-01`,income:row.income,expense:row.spent,balance:row.balance,cumulative:row.accumulated}));
-  const contract = readContract(snapshot.property_plan[0]?.assumptions);
+  const contract = readContract(apartmentPlan(snapshot, chosen?.id)?.assumptions);
   const milestones: Milestone[] = contract ? [...contract.intermediates.map((item)=>({month:item.date.slice(0,7),label:'Intermediária'})),{month:contract.caixa_signing.slice(0,7),label:'Assinatura Caixa'},{month:contract.keys.slice(0,7),label:'Chaves'}].filter((m)=>m.month) : [];
   const hasData=snapshot.transactions.length>0||snapshot.recurring_incomes.length>0||snapshot.plans.length>0||apartment.length>0;
   return <>
     <PageHeader eyebrow="Até dezembro de 2029" title="Enxergue antes de decidir" description="A projeção usa os lançamentos e planos existentes. Meses negativos continuam sinalizados: o app nunca diz que o orçamento fecha quando não fecha." action={<Button asChild variant="outline"><Link to="/lancar"><Plus />Adicionar dados</Link></Button>} />
+    <div className="mb-5"><ApartmentSwitcher /></div>
     {hasData?<><section className="panel mb-6 p-5"><h3 className="panel-title">Saldo acumulado mês a mês</h3><p className="mt-1 text-sm text-muted-foreground">Área vermelha: abaixo de zero. Linhas tracejadas: marcos do apê.</p><div className="mt-4"><ForecastChart rows={rows} milestones={milestones} /></div></section><section className="panel p-5"><div className="flex flex-wrap items-end gap-3"><fieldset><legend className="mb-2 text-sm font-medium">Cenário do gráfico e da tabela</legend><div className="flex flex-wrap gap-2">{(Object.keys(scenarioNames) as Scenario[]).map((key)=><Button key={key} type="button" variant={scenario===key?'default':'outline'} aria-pressed={scenario===key} onClick={()=>setScenario(key)}>{key==='raise'?`Com reajuste anual de ${raiseText||0}%`:scenarioNames[key]}</Button>)}</div></fieldset><label className="w-36">Reajuste anual (%)<input inputMode="decimal" value={raiseText} onChange={(e)=>setRaiseText(e.target.value)} /></label></div>
 <div className="mt-5 overflow-x-auto"><table className="w-full min-w-[640px] text-sm"><thead><tr><th></th>{scenarios.map((item)=><th key={item.key} className={`text-right ${item.key===scenario?'text-primary':''}`}>{item.key==='raise'?`Reajuste ${raiseText||0}% a.a.`:scenarioNames[item.key]}</th>)}</tr></thead><tbody>
 <tr><td>Meses no negativo</td>{scenarios.map((item)=><td key={item.key} className="text-right font-semibold">{item.result.negativeMonths} <span className="text-xs font-normal text-muted-foreground">de {item.result.totalMonths} · {item.result.aheadNegative} à frente</span></td>)}</tr>

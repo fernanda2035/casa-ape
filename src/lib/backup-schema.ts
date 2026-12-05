@@ -2,8 +2,12 @@ import { z } from 'zod';
 import type { Json } from '@/integrations/supabase/types';
 
 export const MAX_BACKUP_BYTES = 5 * 1024 * 1024;
-export const backupTables = ['households', 'categories', 'accounts', 'cards', 'plans', 'transactions', 'recurring_incomes', 'card_purchases', 'card_payment_plan', 'card_monthly_payments', 'property_plan', 'property_commitments', 'property_series', 'property_series_payments', 'financial_payments', 'works_progress', 'apartment_fund_entries', 'home_items'] as const;
+export const backupTables = ['households', 'categories', 'accounts', 'cards', 'plans', 'transactions', 'recurring_incomes', 'card_purchases', 'card_payment_plan', 'card_monthly_payments', 'apartments', 'property_plan', 'property_commitments', 'property_series', 'property_series_payments', 'financial_payments', 'works_progress', 'apartment_fund_entries', 'home_items'] as const;
 export type BackupTable = typeof backupTables[number];
+/** Tables that belong to one apartment plan; each row carries apartment_id since version 2. */
+export const apartmentScopedTables = ['property_plan', 'property_commitments', 'property_series', 'property_series_payments', 'works_progress', 'apartment_fund_entries'] as const;
+/** Version 1 had no apartments table and no apartment_id: one plan per household. */
+export const backupTablesV1 = backupTables.filter((t): t is Exclude<BackupTable, 'apartments'> => t !== 'apartments');
 
 // One specification feeds both Zod and the database validator. No arbitrary JSON fields.
 export type FieldSpec = { type: 'string' | 'number' | 'boolean' | 'object' | 'array'; nullable?: boolean; optional?: boolean; min?: number; max?: number; pattern?: string; format?: 'date' | 'datetime' | 'month' | 'url'; enum?: (string | number)[]; integer?: boolean; fields?: Record<string, FieldSpec>; items?: FieldSpec; values?: FieldSpec };
@@ -38,7 +42,7 @@ export const assumptionSpec = object({
   total_price_cents: optional(money), discount_cents: optional(money), keys_date: optional(date),
   annual_correction_rate: optional(rate), correction_base_month: optional(month),
 });
-export const rowSpecs: Record<BackupTable, FieldSpec> = {
+const rowSpecsV1: Record<Exclude<BackupTable, 'apartments'>, FieldSpec> = {
   households: object({ name: text(100), opening_balance_cents: integer(-1_000_000_000_000), home_list_saved_cents: money }),
   categories: object({ ...identity, name: text(80), kind: choice('income', 'expense'), monthly_cap_cents: nullable(money) }),
   accounts: object({ ...identity, name: text(80), kind: choice('bank', 'card'), due_day: nullable(integer(1, 31)) }),
@@ -58,7 +62,16 @@ export const rowSpecs: Record<BackupTable, FieldSpec> = {
   apartment_fund_entries: object({ ...identity, entry_date: date, kind: choice('deposit', 'expense'), purpose: choice('pagamento', 'moveis', 'eletro', 'conserto', 'outro'), description: text(200), amount_cents: positive, owner_user_id: person }),
   home_items: object({ ...identity, name: text(160), category: text(60), priority: integer(1, 3), estimated_cents: money, have: bool, bought: bool, paid_cents: nullable(money), notes: nullable(text(300, 0)), link: nullable({ type: 'string', format: 'url', max: 500 }), store: nullable(text(120, 0)), quantity: integer(1, 99) }),
 };
-export const backupSpec = object({ app: { type: 'string', enum: ['casa-ape'] }, schema_version: { type: 'number', enum: [1] }, exported_at: { type: 'string', format: 'datetime' }, data: object(Object.fromEntries(backupTables.map(t => [t, list(rowSpecs[t], t === 'households' || t === 'property_plan' ? 1 : 10000)]))) });
+const scoped = (t: string) => (apartmentScopedTables as readonly string[]).includes(t);
+export const rowSpecs: Record<BackupTable, FieldSpec> = {
+  ...Object.fromEntries(backupTablesV1.map(t => [t, scoped(t) ? object({ ...rowSpecsV1[t].fields, apartment_id: localId }) : rowSpecsV1[t]])) as Record<Exclude<BackupTable, 'apartments'>, FieldSpec>,
+  apartments: object({ ...identity, name: text(80) }),
+};
+const header = (version: number) => ({ app: { type: 'string', enum: ['casa-ape'] } as FieldSpec, schema_version: { type: 'number', enum: [version] } as FieldSpec, exported_at: { type: 'string', format: 'datetime' } as FieldSpec });
+/** Version 1, still accepted on import: exactly the original specification (backup_spec_v1 in SQL). */
+export const backupSpecV1 = object({ ...header(1), data: object(Object.fromEntries(backupTablesV1.map(t => [t, list(rowSpecsV1[t], t === 'households' || t === 'property_plan' ? 1 : 10000)]))) });
+/** Version 2: apartments plus apartment_id on each apartment table (backup_spec_v2 in SQL). */
+export const backupSpec = object({ ...header(2), data: object(Object.fromEntries(backupTables.map(t => [t, list(rowSpecs[t], t === 'households' ? 1 : t === 'apartments' ? 100 : 10000)]))) });
 
 function schemaFromSpec(s: FieldSpec): z.ZodTypeAny {
   let schema: z.ZodTypeAny;
@@ -92,10 +105,19 @@ function schemaFromSpec(s: FieldSpec): z.ZodTypeAny {
 }
 
 export type PortableRow = Record<string, Json | undefined>;
-export type Backup = { app: 'casa-ape'; schema_version: 1; exported_at: string; data: Record<BackupTable, PortableRow[]> };
-export const references: Record<string, BackupTable> = { category_id: 'categories', account_id: 'accounts', card_id: 'cards', plan_id: 'plans', transaction_id: 'transactions', commitment_id: 'property_commitments', series_id: 'property_series' };
+export type Backup = { app: 'casa-ape'; schema_version: 2; exported_at: string; data: Record<BackupTable, PortableRow[]> };
+type BackupV1 = { app: 'casa-ape'; schema_version: 1; exported_at: string; data: Record<Exclude<BackupTable, 'apartments'>, PortableRow[]> };
+export const V1_APARTMENT_ID = 'apartments-1';
+/** A version 1 file becomes version 2 with one apartment, "Meu apê", holding every apartment row. Same rule as the SQL importer. */
+export function upgradeBackupV1(backup: BackupV1): Backup {
+  const data = { ...backup.data, apartments: [{ id: V1_APARTMENT_ID, created_by: 'eu', name: 'Meu apê' }] } as Record<BackupTable, PortableRow[]>;
+  for (const t of apartmentScopedTables) data[t] = backup.data[t].map(row => ({ ...row, apartment_id: V1_APARTMENT_ID }));
+  return { app: 'casa-ape', schema_version: 2, exported_at: backup.exported_at, data };
+}
+const backupV1Schema = schemaFromSpec(backupSpecV1);
+export const references: Record<string, BackupTable> = { apartment_id: 'apartments', category_id: 'categories', account_id: 'accounts', card_id: 'cards', plan_id: 'plans', transaction_id: 'transactions', commitment_id: 'property_commitments', series_id: 'property_series' };
 export const personFields = ['created_by', 'paid_by_user_id', 'owner_user_id'] as const;
-export const backupSchema = schemaFromSpec(backupSpec).superRefine((value: Backup, ctx) => {
+const backupV2Schema = schemaFromSpec(backupSpec).superRefine((value: Backup, ctx) => {
   const issue = (message: string) => ctx.addIssue({ code: z.ZodIssueCode.custom, message });
   if (value.data.households.length !== 1) issue('O backup precisa conter uma casa.');
   const ids = new Map<BackupTable, Set<string>>();
@@ -126,17 +148,25 @@ export const backupSchema = schemaFromSpec(backupSpec).superRefine((value: Backu
     }
     // The database has natural unique keys too; reject duplicates in the preview.
   }
-  for (const [table, fields] of [['works_progress', ['month']], ['property_series_payments', ['series_id', 'month']], ['card_monthly_payments', ['card_id', 'month', 'scope']], ['card_payment_plan', ['month', 'scope']]] as [BackupTable, string[]][]) {
+  const seriesApartment = new Map(value.data.property_series.map(row => [row['id'], row['apartment_id']]));
+  if (value.data.property_series_payments.some(row => seriesApartment.get(row['series_id']) !== row['apartment_id'])) issue('Parcela paga ligada a outro planejamento.');
+  for (const [table, fields] of [['property_plan', ['apartment_id']], ['works_progress', ['apartment_id', 'month']], ['property_series_payments', ['series_id', 'month']], ['card_monthly_payments', ['card_id', 'month', 'scope']], ['card_payment_plan', ['month', 'scope']]] as [BackupTable, string[]][]) {
     const seen = new Set<string>();
     for (const row of value.data[table]) { const key = JSON.stringify(fields.map(f => row[f])); if (seen.has(key)) issue('Registro mensal duplicado.'); seen.add(key); }
   }
 });
 
+/** Accepts version 2, or version 1 upgraded to version 2 before the same checks. */
+export const backupSchema = z.preprocess((input) => {
+  if (!input || typeof input !== 'object' || (input as { schema_version?: unknown }).schema_version !== 1) return input;
+  const v1 = backupV1Schema.safeParse(input);
+  return v1.success ? upgradeBackupV1(v1.data as BackupV1) : input;
+}, backupV2Schema);
 export function parseBackup(input: unknown): Backup { return backupSchema.parse(input) as Backup; }
 export function parseBackupText(text: string): Backup {
   if (new TextEncoder().encode(text).byteLength > MAX_BACKUP_BYTES) throw new Error('O arquivo ultrapassa 5 MB.');
   try { return parseBackup(JSON.parse(text)); }
-  catch { throw new Error('Backup inválido: confira o formato Casa & Apê, a versão 1 e as ligações entre registros.'); }
+  catch { throw new Error('Backup inválido: confira o formato Casa & Apê, a versão (1 ou 2) e as ligações entre registros.'); }
 }
 export function otherResponsibleCount(backup: Backup) {
   return backupTables.reduce((sum, table) => sum + backup.data[table].filter(row => personFields.some(f => typeof row[f] === 'string' && row[f] !== 'eu')).length, 0);
@@ -144,5 +174,5 @@ export function otherResponsibleCount(backup: Backup) {
 export function backupCounts(backup: Backup) { return Object.fromEntries(backupTables.map(t => [t, backup.data[t].length])) as Record<BackupTable, number>; }
 export function hasFinancialData(backup: Backup) {
   const house = backup.data.households[0];
-  return backupTables.some(t => t !== 'households' && backup.data[t].length > 0) || Number(house?.['opening_balance_cents']) !== 0 || Number(house?.['home_list_saved_cents']) !== 0;
+  return backupTables.some(t => t !== 'households' && t !== 'apartments' && backup.data[t].length > 0) || Number(house?.['opening_balance_cents']) !== 0 || Number(house?.['home_list_saved_cents']) !== 0;
 }

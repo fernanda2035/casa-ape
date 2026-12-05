@@ -26,7 +26,7 @@ describe('Contrato do apê', () => {
 
 const cat = (id: string, kind: string) => ({ id, household_id: 'h', name: id, kind, monthly_cap_cents: null, created_by: 'u' }) as Row<'categories'>;
 const tx = (id: string, date: string, category_id: string, amount_cents: number, extra: Partial<Row<'transactions'>> = {}) => ({ id, household_id: 'h', date, description: id, amount_cents, category_id, paid_by_user_id: 'u', account_id: null, card_id: null, scope: 'personal', nature: 'variable', installment_no: 1, installment_total: 1, plan_id: null, created_by: 'u', ...extra }) as Row<'transactions'>;
-const snap = (extra: Partial<Snapshot> = {}) => ({ categories: [cat('sal', 'income'), cat('gasto', 'expense')], transactions: [], financial_payments: [], plans: [], recurring_incomes: [], households: [], property_plan: [], property_commitments: [], property_series: [], property_series_payments: [], ...extra }) as unknown as Snapshot;
+const snap = (extra: Partial<Snapshot> = {}) => ({ categories: [cat('sal', 'income'), cat('gasto', 'expense')], transactions: [], financial_payments: [], plans: [], recurring_incomes: [], households: [], apartments: [], property_plan: [], property_commitments: [], property_series: [], property_series_payments: [], ...extra }) as unknown as Snapshot;
 
 describe('Resumo de dez/2026', () => {
   it('entradas 3.300 − pessoais 4.639,15 = −1.339,15', () => {

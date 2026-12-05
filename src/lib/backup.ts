@@ -45,7 +45,7 @@ export function exportBackup(snapshot: Snapshot, householdId: string, userId: st
     }
     return clean;
   });
-  const backup = parseBackup({ app: 'casa-ape', schema_version: 1, exported_at: exportedAt, data });
+  const backup = parseBackup({ app: 'casa-ape', schema_version: 2, exported_at: exportedAt, data });
   if (new TextEncoder().encode(JSON.stringify(backup, null, 2)).byteLength > MAX_BACKUP_BYTES) throw new Error('Os dados ultrapassam o limite de 5 MB desta versão.');
   return backup;
 }

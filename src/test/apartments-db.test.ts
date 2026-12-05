@@ -89,7 +89,7 @@ describe('Migração dos apês, PostgreSQL local', () => {
     expect(await apartmentsOf(withData)).toHaveLength(0);
     await as(null);
   });
-  it('dona cria um segundo apê; um contrato por apê; dados não vão para o apê de outra casa', async () => {
+  it('a pessoa responsável cria um segundo apê; um contrato por apê; dados não vão para o apê de outra casa', async () => {
     await as(owner);
     const created = await db.query<{ id: string }>("INSERT INTO public.apartments(household_id, name) VALUES ($1, 'Apê da praia') RETURNING id", [withData]);
     const beach = created.rows[0]!.id;

@@ -118,7 +118,7 @@ describe('Criar, renomear e excluir planejamentos', () => {
     expect(screen.queryByRole('button', { name: /Novo planejamento/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /Excluir/ })).toBeNull();
   });
-  it('a dona cria pedindo o nome e abre o apê criado', async () => {
+  it('a pessoa responsável cria pedindo o nome e abre o apê criado', async () => {
     const { refresh } = useContext('owner', [apartment(sourceApartment, 'Meu apê')]);
     server.create.mockResolvedValue(beach);
     vi.spyOn(window, 'prompt').mockReturnValue('  Apê da praia ');

@@ -10,7 +10,7 @@ export const createWorkspace = createServerFn({ method: 'POST' }).middleware([re
 });
 export const enableWorkspaceArea = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(z.object({ household_id: z.string().uuid(), area: z.enum(['house', 'apartment']), name: z.string().trim().min(1).max(100) })).handler(async ({ context, data }) => {
   const { data: owner, error: ownerError } = await context.supabase.rpc('is_owner', { h: data.household_id });
-  if (ownerError || !owner) throw new Error('Somente a dona pode criar a casa ou ativar o apê.');
+  if (ownerError || !owner) throw new Error('Só a pessoa responsável pela casa pode criar a casa ou ativar o apê.');
   const changes = data.area === 'house' ? { house_enabled: true, name: data.name } : { apartment_enabled: true };
   const { data: row, error } = await context.supabase.from('households').update(changes).eq('id', data.household_id).select('id').single();
   if (error || !row) throw new Error('Não foi possível criar o projeto.');

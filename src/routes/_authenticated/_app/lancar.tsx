@@ -5,6 +5,8 @@ import { suggestFromHistory } from '@/lib/category-suggestion';
 import { useCasa } from '@/components/app-shell';
 import { Button } from '@/components/ui/button';
 import { createEntry, deleteEntry } from '@/lib/casa.functions';
+import { deleteFinancialPlan } from '@/lib/payments.functions';
+import { PLAN_END_WARNING } from '@/lib/payment-inputs';
 import { formatDate, money, today } from '@/lib/casa-types';
 import { IncomeForm } from '@/components/income-form';
 import { ArrowDownLeft, ArrowUpRight } from 'lucide-react';
@@ -59,7 +61,7 @@ function Lancar() {
     try {
       await createEntry({ data: {
         id: crypto.randomUUID(), description, category, amount_cents: Math.round(Number(amount.replace(',', '.')) * 100), date,
-        scope, nature: installments > 1 ? 'installment' : nature, paid_by_user_id: responsible,
+        scope, nature: installments > 1 ? 'installment' : nature, paid_by_user_id: scope === 'personal' ? userId : responsible,
         account_id: payment.startsWith('account:') ? payment.slice(8) : null,
         card_id: payment.startsWith('card:') ? payment.slice(5) : null, installments,
       } });
@@ -68,10 +70,12 @@ function Lancar() {
     finally { setBusy(false); }
   }
   async function remove(id: string) {
-    if (!window.confirm('Excluir este lançamento?')) return;
+    // An installment belongs to a plan: end the plan instead of deleting one installment.
+    const planId = snapshot.transactions.find((item) => item.id === id)?.plan_id;
+    if (!window.confirm(planId ? PLAN_END_WARNING : 'Excluir este lançamento?')) return;
     setBusy(true); setError('');
-    try { await deleteEntry({ data: { id } }); await refresh(); }
-    catch { setError('Não foi possível excluir este lançamento.'); }
+    try { if (planId) await deleteFinancialPlan({ data: { id: planId } }); else await deleteEntry({ data: { id } }); await refresh(); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : 'Não foi possível excluir este lançamento.'); }
     finally { setBusy(false); }
   }
   const categoryMap = new Map(snapshot.categories.map((item) => [item.id, item]));
@@ -82,7 +86,7 @@ function Lancar() {
       <label>{installments > 1 ? 'Valor de cada parcela (R$)' : 'Valor (R$)'}<input inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="0,00" required /></label>
       <label>Descrição<input value={description} onChange={(event) => setDescription(event.target.value)} required maxLength={200} /></label>
       <label>Categoria<input list="categories" value={category} onChange={(event) => setCategory(event.target.value)} required maxLength={80} /><datalist id="categories">{snapshot.categories.filter((item) => item.kind === 'expense').map((item) => <option key={item.id} value={item.name} />)}</datalist>{suggestion && <span role="status" className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><Sparkles className="size-3.5 shrink-0 text-primary" />Sugestão: <strong className="text-foreground">{suggestion}</strong>{suggestion !== category && <button type="button" className="min-h-11 font-medium text-primary underline" onClick={() => setCategory(suggestion)}>Usar</button>}</span>}</label>
-      <label>Responsável<select value={responsible} onChange={(event) => setResponsible(event.target.value)}>{snapshot.household_members.map((member) => <option key={member.user_id} value={member.user_id}>{snapshot.profiles.find((item) => item.id === member.user_id)?.full_name || 'Membro da casa'}</option>)}</select></label>
+      {scope === 'house' && <label>Responsável<select value={responsible} onChange={(event) => setResponsible(event.target.value)}>{snapshot.household_members.map((member) => <option key={member.user_id} value={member.user_id}>{snapshot.profiles.find((item) => item.id === member.user_id)?.full_name || 'Membro da casa'}</option>)}</select></label>}
       <label>Conta ou cartão<select value={payment} onChange={(event) => setPayment(event.target.value)}><option value="">A confirmar</option>{snapshot.accounts.map((item) => <option key={item.id} value={`account:${item.id}`}>{item.name}</option>)}{snapshot.cards.map((item) => <option key={item.id} value={`card:${item.id}`}>{item.name}</option>)}</select></label>
       <label>Data<input type="date" value={date} onChange={(event) => setDate(event.target.value)} required /></label>
       <label>Escopo<select value={scope} onChange={(event) => setScope(event.target.value === 'house' ? 'house' : 'personal')}><option value="personal">Pessoal</option>{areas.house && <option value="house">Casa</option>}</select></label>

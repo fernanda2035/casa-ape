@@ -25,7 +25,7 @@ describe('Confirmação e backup de segurança antes de gravar', () => {
   });
   it('bloqueia parceiro na ação, mesmo sem depender da tela', async () => {
     const importData = vi.fn();
-    await expect(confirmBackupImport({ backup: b(), destination: { backup: b(), revision: 'r1' }, confirmation: 'SUBSTITUIR', isOwner: false, downloadSafety: vi.fn(), importData })).rejects.toThrow('Somente a dona');
+    await expect(confirmBackupImport({ backup: b(), destination: { backup: b(), revision: 'r1' }, confirmation: 'SUBSTITUIR', isOwner: false, downloadSafety: vi.fn(), importData })).rejects.toThrow('Só a pessoa responsável pela casa pode importar.');
     expect(importData).not.toHaveBeenCalled();
   });
   it('registros de outro responsável nunca chegam à gravação', async () => {

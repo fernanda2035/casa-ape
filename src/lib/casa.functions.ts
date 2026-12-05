@@ -58,7 +58,7 @@ export const saveApartment = createServerFn({ method: 'POST' }).middleware([requ
   const result = existing
     ? await context.supabase.from('property_plan').update(payload).eq('household_id', data.household_id).eq('apartment_id', data.apartment_id).select('apartment_id').single()
     : await context.supabase.from('property_plan').insert({ ...payload, household_id: data.household_id, apartment_id: data.apartment_id, created_by: context.userId }).select('apartment_id').single();
-  if (result.error) throw new Error('Não foi possível salvar. Somente a dona pode alterar o apê.');
+  if (result.error) throw new Error('Não foi possível salvar. Só a pessoa responsável pela casa pode alterar o apê.');
   return true;
 });
 
@@ -163,7 +163,7 @@ export const saveContract = createServerFn({ method: 'POST' }).middleware([requi
   const old = existing?.assumptions && typeof existing.assumptions === 'object' && !Array.isArray(existing.assumptions) ? existing.assumptions as Record<string, unknown> : {};
   const oldIds = (old['contract_ids'] && typeof old['contract_ids'] === 'object' ? old['contract_ids'] : {}) as Record<string, string>;
   const ids: Record<string, string> = {};
-  const fail = () => { throw new Error('Não foi possível salvar. Somente a dona pode alterar o apê.'); };
+  const fail = () => { throw new Error('Não foi possível salvar. Só a pessoa responsável pela casa pode alterar o apê.'); };
   for (const item of contractSchedule(data.contract)) {
     const id = oldIds[item.key] ?? crypto.randomUUID();
     ids[item.key] = id;
@@ -236,7 +236,7 @@ export const deleteRecurringIncome = createServerFn({ method: 'POST' }).middlewa
 });
 export const setOpeningBalance = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(z.object({ household_id: z.string().uuid(), cents: z.number().int().min(-100_000_000_000).max(100_000_000_000) })).handler(async ({ context, data }) => {
   const { data: rows, error } = await context.supabase.from('households').update({ opening_balance_cents: data.cents }).eq('id', data.household_id).select('id');
-  if (error || !rows?.length) throw new Error('Só a dona da casa pode alterar o saldo inicial.');
+  if (error || !rows?.length) throw new Error('Só a pessoa responsável pela casa pode alterar o saldo inicial.');
   return true;
 });
 
@@ -257,7 +257,7 @@ export const deleteFundEntry = createServerFn({ method: 'POST' }).middleware([re
 
 export const setHomeListSaved = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(z.object({ household_id: z.string().uuid(), cents: z.number().int().min(0).max(100_000_000_000) })).handler(async ({ context, data }) => {
   const { data: rows, error } = await context.supabase.from('households').update({ home_list_saved_cents: data.cents }).eq('id', data.household_id).select('id');
-  if (error || !rows?.length) throw new Error('Só a dona da casa pode alterar quanto já foi juntado.');
+  if (error || !rows?.length) throw new Error('Só a pessoa responsável pela casa pode alterar quanto já foi juntado.');
   return true;
 });
 

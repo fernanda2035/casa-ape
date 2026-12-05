@@ -37,3 +37,7 @@
 - Household member profile previews use a name/avatar/role projection of the authenticated snapshot, scoped to the current household; existing RLS and avatar storage policies remain the authority and account controls remain self-only.
 - Personal-only onboarding uses the existing owner workspace with optional house/apartment flags; enabling either preserves the same financial rows and membership, and existing workspaces retain both areas.
 - Investment projects and their signed deposit/withdrawal/yield ledger are private to their creator and separate from monthlyLedger; portable backups keep their explicit allowlist (no investments) and investment screens disclose this exclusion.
+- Personal rows (scope='personal') belong only to whoever is logged in: created_by and paid_by_user_id/owner_user_id must equal auth.uid(); house rows need a payer/owner who is a household member. created_by and household_id never change on UPDATE (keep_row_owner trigger).
+- financial_payments are readable, insertable and removable only when the target row is visible to the caller (EXISTS under the caller's RLS); apartment commitment/series payments are owner-only.
+- Plans are ended through the delete_financial_plan RPC (future unpaid installments removed, end_month set, history kept); transactions → plans is ON DELETE RESTRICT, so never delete a plan directly.
+- Database error messages are in correct, neutral Portuguese ("pessoa responsável pela casa", never "dona").

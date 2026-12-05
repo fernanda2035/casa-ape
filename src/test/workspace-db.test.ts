@@ -24,7 +24,7 @@ beforeAll(async () => {
     ALTER TABLE public.households ENABLE ROW LEVEL SECURITY;
     CREATE POLICY house_read ON public.households FOR SELECT TO authenticated USING(public.is_member(id));
     CREATE POLICY house_update ON public.households FOR UPDATE TO authenticated USING(public.is_owner(id)) WITH CHECK(public.is_owner(id));`);
-  await db.exec(readFileSync('drizzle/migrations/0010_optional_personal_workspace_and_investments.sql','utf8'));
+  await db.exec(readFileSync('supabase/migrations/20261126000011_optional_personal_workspace_and_investments.sql','utf8'));
   await db.exec('SET ROLE authenticated');
 }, 30000);
 afterAll(async () => { await db.close(); });

@@ -10,13 +10,14 @@ import { monthlyLedger } from '@/lib/monthly-ledger';
 import type { Snapshot } from '@/lib/casa-types';
 import { backupFixture, sourceHouse, sourceUser, targetHouse, targetUser, partnerUser, sourceApartment } from './backup-fixture';
 
-/** The backup part of the apartments migration (functions only; the mock tables below stand in for the schema). */
-function backupV2Sql() {
-  const sql = readFileSync('supabase/migrations/20261126000016_apartments.sql', 'utf8');
-  const start = sql.indexOf('-- >>> backup v2'); const end = sql.indexOf('-- <<< backup v2');
-  if (start < 0 || end < start) throw new Error('Trecho do backup v2 não encontrado na migração.');
+/** A marked part of a migration in supabase/migrations (functions only; the mock tables below stand in for the schema). */
+function migrationSection(file: string, marker: string) {
+  const sql = readFileSync(`supabase/migrations/${file}`, 'utf8');
+  const start = sql.indexOf(`-- >>> ${marker}`); const end = sql.indexOf(`-- <<< ${marker}`);
+  if (start < 0 || end < start) throw new Error(`Trecho "${marker}" não encontrado em ${file}.`);
   return sql.slice(start, end);
 }
+const backupV2Sql = () => migrationSection('20261126000016_apartments.sql', 'backup v2');
 /** The same household as a version 1 file: no apartments table and no apartment_id. */
 function asV1(backup: Backup) {
   const data = Object.fromEntries(backupTablesV1.map(t => [t, backup.data[t].map(row => {
@@ -73,9 +74,10 @@ beforeAll(async () => {
       ALTER TABLE public.${table} ENABLE ROW LEVEL SECURITY;
       CREATE POLICY read_rows ON public.${table} FOR SELECT TO authenticated USING(public.is_member(${h})${scoped});`);
   }
-  await db.exec(readFileSync('drizzle/migrations/0008_portable_household_backup_v1.sql', 'utf8'));
-  await db.exec(readFileSync('drizzle/migrations/0009_backup_import_static_commands.sql', 'utf8'));
+  await db.exec(readFileSync('supabase/migrations/20261126000009_portable_household_backup_v1.sql', 'utf8'));
+  await db.exec(readFileSync('supabase/migrations/20261126000010_backup_import_static_commands.sql', 'utf8'));
   await db.exec(backupV2Sql());
+  await db.exec(migrationSection('20261126000017_safer_access_rules.sql', 'backup mensagens'));
   await db.query('INSERT INTO public.households(id,name,created_by) VALUES($1,$2,$3)', [targetHouse, 'Destino vazio', targetUser]);
   await db.query('INSERT INTO public.household_members VALUES($1,$2,$3)', [targetHouse, targetUser, 'owner']);
   await db.exec('SET ROLE authenticated'); await signIn(targetUser);
@@ -94,7 +96,7 @@ describe('RPC real executada só em PostgreSQL local descartável', () => {
     const row = b.data.transactions[0];
     if (!row) throw new Error('Fixture inválida');
     row['description); DELETE FROM public.households; --'] = 'ataque';
-    await expect(importLocal(b, 'SUBSTITUIR')).rejects.toThrow('Backup invalido');
+    await expect(importLocal(b, 'SUBSTITUIR')).rejects.toThrow('Backup inválido');
     expect(await readDestination()).toEqual(before);
   });
   it('trata texto semelhante a SQL como dado, nunca como comando', async () => {
@@ -116,7 +118,7 @@ describe('RPC real executada só em PostgreSQL local descartável', () => {
   });
   it('não permite importar na casa de outra pessoa', async () => {
     const before = await readDestination();
-    await expect(db.query('SELECT public.import_household_backup($1,$2::jsonb,$3,$4)', [sourceHouse, JSON.stringify(portable()), before.revision, 'SUBSTITUIR'])).rejects.toThrow('Somente a dona');
+    await expect(db.query('SELECT public.import_household_backup($1,$2::jsonb,$3,$4)', [sourceHouse, JSON.stringify(portable()), before.revision, 'SUBSTITUIR'])).rejects.toThrow('Só a pessoa responsável pela casa pode importar.');
     expect(await readDestination()).toEqual(before);
   });
   it('usa exatamente a mesma especificação que o Zod e esconde a revisão interna', async () => {
@@ -155,15 +157,15 @@ describe('RPC real executada só em PostgreSQL local descartável', () => {
   it('revalida outros responsáveis dentro da função, sem depender da tela', async () => {
     const b = portable(); const row = b.data.transactions[0]; if (!row) throw new Error('Fixture inválida');
     row['paid_by_user_id'] = 'parceiro:1';
-    await expect(importLocal(b, 'SUBSTITUIR')).rejects.toThrow('outro responsavel');
+    await expect(importLocal(b, 'SUBSTITUIR')).rejects.toThrow('outra pessoa');
   });
   it('bloqueia revisão desatualizada, evitando apagar alterações posteriores ao backup', async () => {
     await expect(db.query('SELECT public.import_household_backup($1,$2::jsonb,$3,$4)', [targetHouse, JSON.stringify(portable()), 'desatualizada', 'SUBSTITUIR'])).rejects.toThrow('A casa mudou');
   });
   it('rejeita arquivo com campos desconhecidos ou ligação ausente no SQL', async () => {
     const b = portable(); const row = b.data.transactions[0]; if (!row) throw new Error('Fixture inválida');
-    row['token'] = 'nao-permitido'; await expect(importLocal(b, 'SUBSTITUIR')).rejects.toThrow('Backup invalido');
-    delete row['token']; row['category_id'] = 'categories-999'; await expect(importLocal(b, 'SUBSTITUIR')).rejects.toThrow('Ligacao ausente');
+    row['token'] = 'nao-permitido'; await expect(importLocal(b, 'SUBSTITUIR')).rejects.toThrow('Backup inválido');
+    delete row['token']; row['category_id'] = 'categories-999'; await expect(importLocal(b, 'SUBSTITUIR')).rejects.toThrow('Ligação ausente');
   });
   it('registra pessoa, instante e contagens sem valores financeiros', async () => {
     await importLocal(portable(), 'SUBSTITUIR');
@@ -184,7 +186,7 @@ describe('RPC real executada só em PostgreSQL local descartável', () => {
     await signIn(partnerUser);
     const partnerRows = await db.query<{ value: Snapshot }>('SELECT public.read_household_backup($1) AS value', [targetHouse]);
     expect(partnerRows.rows[0]?.value.cards).toHaveLength(0);
-    await expect(db.query('SELECT public.import_household_backup($1,$2::jsonb,$3,$4)', [targetHouse, JSON.stringify(portable()), ownerState.revision, 'SUBSTITUIR'])).rejects.toThrow('Somente a dona');
+    await expect(db.query('SELECT public.import_household_backup($1,$2::jsonb,$3,$4)', [targetHouse, JSON.stringify(portable()), ownerState.revision, 'SUBSTITUIR'])).rejects.toThrow('Só a pessoa responsável pela casa pode importar.');
     await signIn(sourceUser); await expect(readDestination()).rejects.toThrow('Acesso negado');
     await db.exec('RESET ROLE; SET ROLE anon');
     await expect(db.query('SELECT public.import_household_backup($1,$2::jsonb,$3,$4)', [targetHouse, JSON.stringify(portable()), '', 'SUBSTITUIR'])).rejects.toThrow('permission denied');

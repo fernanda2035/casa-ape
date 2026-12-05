@@ -49,7 +49,7 @@ isOneToOne: false
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount_cents": number,"apartment_id": string,"created_at"?: string,"created_by": string,"description": string,"entry_date": string,"household_id": string,"id"?: string,"kind": string,"owner_user_id": string,"purpose"?: string
+                    "amount_cents": number,"apartment_id": string,"created_at"?: string,"created_by"?: string,"description": string,"entry_date": string,"household_id": string,"id"?: string,"kind": string,"owner_user_id": string,"purpose"?: string
                   }
                   Update: {
                     "amount_cents"?: number,"apartment_id"?: string,"created_at"?: string,"created_by"?: string,"description"?: string,"entry_date"?: string,"household_id"?: string,"id"?: string,"kind"?: string,"owner_user_id"?: string,"purpose"?: string
@@ -339,7 +339,7 @@ isOneToOne: false
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount_cents": number,"created_at"?: string,"created_by": string,"description"?: string,"entry_date": string,"household_id": string,"id"?: string,"kind": string,"project_id": string
+                    "amount_cents": number,"created_at"?: string,"created_by"?: string,"description"?: string,"entry_date": string,"household_id": string,"id"?: string,"kind": string,"project_id": string
                   }
                   Update: {
                     "amount_cents"?: number,"created_at"?: string,"created_by"?: string,"description"?: string,"entry_date"?: string,"household_id"?: string,"id"?: string,"kind"?: string,"project_id"?: string
@@ -365,7 +365,7 @@ isOneToOne: false
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by": string,"household_id": string,"id"?: string,"kind": string,"name": string,"target_cents"?: number,"target_date"?: string | null
+                    "created_at"?: string,"created_by"?: string,"household_id": string,"id"?: string,"kind": string,"name": string,"target_cents"?: number,"target_date"?: string | null
                   }
                   Update: {
                     "created_at"?: string,"created_by"?: string,"household_id"?: string,"id"?: string,"kind"?: string,"name"?: string,"target_cents"?: number,"target_date"?: string | null
@@ -528,11 +528,11 @@ isOneToOne: false
       referencedRelation: "property_series"
       referencedColumns: ["id","apartment_id"]
     },{
-      foreignKeyName: "property_series_payments_series_id_fkey"
-      columns: ["series_id"]
+      foreignKeyName: "property_series_payments_series_fkey"
+      columns: ["household_id","series_id"]
 isOneToOne: false
       referencedRelation: "property_series"
-      referencedColumns: ["id"]
+      referencedColumns: ["household_id","id"]
     }
                   ]
                 },"recurring_incomes": {
@@ -541,18 +541,18 @@ isOneToOne: false
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount_cents": number,"category_id": string,"created_at"?: string,"created_by": string,"description": string,"end_month"?: string | null,"household_id": string,"id"?: string,"paid_by_user_id": string,"scope": string,"start_month": string
+                    "amount_cents": number,"category_id": string,"created_at"?: string,"created_by"?: string,"description": string,"end_month"?: string | null,"household_id": string,"id"?: string,"paid_by_user_id": string,"scope": string,"start_month": string
                   }
                   Update: {
                     "amount_cents"?: number,"category_id"?: string,"created_at"?: string,"created_by"?: string,"description"?: string,"end_month"?: string | null,"household_id"?: string,"id"?: string,"paid_by_user_id"?: string,"scope"?: string,"start_month"?: string
                   }
                   Relationships: [
                     {
-      foreignKeyName: "recurring_incomes_category_id_fkey"
-      columns: ["category_id"]
+      foreignKeyName: "recurring_incomes_category_fkey"
+      columns: ["household_id","category_id"]
 isOneToOne: false
       referencedRelation: "categories"
-      referencedColumns: ["id"]
+      referencedColumns: ["household_id","id"]
     },{
       foreignKeyName: "recurring_incomes_household_id_fkey"
       columns: ["household_id"]
@@ -670,6 +670,9 @@ isOneToOne: false
 "create_personal_workspace":
 { Args: { "investment_kind"?: string,"investment_name"?: string,"space_name": string,"with_apartment"?: boolean,"with_house"?: boolean }; Returns: string
                            },
+"delete_financial_plan":
+{ Args: { "plan_id_input": string }; Returns: string
+                           },
 "edit_financial_plan":
 { Args: { "plan_amount": number,"plan_category": string,"plan_id_input": string,"plan_name": string,"plan_qty"?: number,"plan_start"?: string }; Returns: boolean
                            },
@@ -678,6 +681,9 @@ isOneToOne: false
                            },
 "import_household_backup":
 { Args: { "confirmation"?: string,"expected_revision": string,"h": string,"payload": Json }; Returns: Json
+                           },
+"is_household_member":
+{ Args: { "h": string,"person": string }; Returns: boolean
                            },
 "is_member":
 { Args: { "h": string }; Returns: boolean
@@ -690,6 +696,9 @@ isOneToOne: false
                            },
 "read_household_backup":
 { Args: { "h": string }; Returns: Json
+                           },
+"scope_person_ok":
+{ Args: { "creator": string,"h": string,"person": string,"row_scope": string }; Returns: boolean
                            },
 "session_assurance_ok":
 { Args: Record<PropertyKey, never>; Returns: boolean

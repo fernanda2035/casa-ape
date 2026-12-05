@@ -17,6 +17,12 @@ export const editFinancialPlan = createServerFn({ method: 'POST' }).middleware([
   if (error) throw new Error(error.message);
   return true;
 });
+/** Ends a plan: deletes future unpaid installments and sets end_month; a plan that has not started is deleted. */
+export const deleteFinancialPlan = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(z.object({ id: z.string().uuid() })).handler(async ({ context, data }) => {
+  const { data: result, error } = await context.supabase.rpc('delete_financial_plan', { plan_id_input: data.id });
+  if (error) throw new Error(error.message);
+  return result;
+});
 export const recordPayment = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(paymentSchema).handler(async ({ context, data }) => {
   const table = data.target === 'transaction' ? 'transactions' : data.target === 'commitment' ? 'property_commitments' : 'property_series';
   const { data: target, error: targetError } = await context.supabase.from(table).select('household_id').eq('id', data.target_id).single();

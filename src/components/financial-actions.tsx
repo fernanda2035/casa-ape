@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { useServerFn } from '@tanstack/react-start';
-import { Banknote, LoaderCircle, Pencil, Save, Undo2 } from 'lucide-react';
+import { Banknote, CircleStop, LoaderCircle, Pencil, Save, Undo2 } from 'lucide-react';
 import { useCasa } from './app-shell';
 import { Button } from './ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog';
-import { editFinancialPlan, editTransaction, recordPayment, undoPayment } from '@/lib/payments.functions';
+import { deleteFinancialPlan, editFinancialPlan, editTransaction, recordPayment, undoPayment } from '@/lib/payments.functions';
+import { PLAN_END_WARNING } from '@/lib/payment-inputs';
 import { parseMoney } from '@/lib/finance-inputs';
 import { money, today, type Row } from '@/lib/casa-types';
 import { transactionRemaining, type PaymentTarget } from '@/lib/payment-calculations';
@@ -40,6 +41,25 @@ export function TransactionEdit({ item }: { item: Row<'transactions'> }) {
       </form>
     </DialogContent>
   </Dialog>;
+}
+
+/** Ends a plan through delete_financial_plan (never a direct delete): future unpaid installments go, history stays. */
+export function PlanEnd({ item }: { item: Row<'plans'> }) {
+  const { refresh } = useCasa();
+  const end = useServerFn(deleteFinancialPlan);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function run() {
+    if (!window.confirm(PLAN_END_WARNING)) return;
+    setBusy(true); setError('');
+    try { await end({ data: { id: item.id } }); await refresh(); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : 'Não foi possível encerrar o plano.'); }
+    finally { setBusy(false); }
+  }
+  return <>
+    <Button variant="ghost" size="icon" title="Encerrar plano" aria-label={`Encerrar plano ${item.name}`} disabled={busy} onClick={() => void run()}>{busy ? <LoaderCircle className="animate-spin" /> : <CircleStop />}</Button>
+    {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+  </>;
 }
 
 export function PlanEdit({ item }: { item: Row<'plans'> }) {

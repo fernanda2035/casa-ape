@@ -43,7 +43,7 @@ export const importHouseBackup = createServerFn({ method: 'POST' })
     });
     if (error) {
       if (error.code === '40001') throw new Error('A casa mudou desde a prévia. Selecione o arquivo novamente para atualizar o backup de segurança.');
-      if (error.code === '42501') throw new Error('Só a dona de uma casa com um único membro pode importar. Confira também o autenticador, se habilitado.');
+      if (error.code === '42501') throw new Error('Só a pessoa responsável por uma casa com um único membro pode importar. Confira também o autenticador, se estiver ativado.');
       if (error.code === '55P03' || error.code === '57014') throw new Error('A casa está ocupada ou a operação demorou demais. Nada foi alterado; tente novamente.');
       throw new Error('A importação não foi concluída. Nenhum dado foi alterado; confira os registros e pagamentos do arquivo.');
     }

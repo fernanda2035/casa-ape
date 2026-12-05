@@ -16,3 +16,4 @@ export const paymentSchema = z.object({
   target_id: z.string().uuid(), installment_no: z.number().int().min(1).max(600).default(1),
   amount_cents: positiveCents, payment_date: z.string().date(),
 });
+export const PLAN_END_WARNING = 'Encerrar este plano? As parcelas de meses futuros sem pagamento serão apagadas; as anteriores e as já pagas continuam no histórico.';

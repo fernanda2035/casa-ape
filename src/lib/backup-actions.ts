@@ -10,7 +10,7 @@ export async function confirmBackupImport(options: {
   backup: Backup; destination: BackupDestination; confirmation: string; isOwner: boolean;
   downloadSafety: (backup: Backup) => void; importData: BackupImporter;
 }) {
-  if (!options.isOwner) throw new Error('Somente a dona pode importar dados.');
+  if (!options.isOwner) throw new Error('Só a pessoa responsável pela casa pode importar.');
   if ((options.destination.memberCount ?? 1) !== 1) throw new Error('A versão 1 só importa em uma casa com um único membro.');
   const backup = parseBackup(options.backup);
   const others = otherResponsibleCount(backup);

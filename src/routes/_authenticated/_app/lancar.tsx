@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { createFileRoute } from '@tanstack/react-router';
 import { LoaderCircle, Plus, Sparkles, Trash2 } from 'lucide-react';
-import { suggestCategory } from '@/lib/category-ai.functions';
+import { suggestFromHistory } from '@/lib/category-suggestion';
 import { useCasa } from '@/components/app-shell';
 import { Button } from '@/components/ui/button';
 import { createEntry, deleteEntry } from '@/lib/casa.functions';
@@ -40,22 +40,20 @@ function Lancar() {
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [suggestion, setSuggestion] = useState<string | null>(null);
-  const [suggesting, setSuggesting] = useState(false);
   useEffect(() => {
     const text = description.trim();
-    setSuggestion(null);
-    if (mode !== 'expense' || text.length < 3) return;
-    let active = true;
-    const timer = window.setTimeout(() => {
-      setSuggesting(true);
-      suggestCategory({ data: { description: text } })
-        .then((result) => { if (!active) return; setSuggestion(result.category); if (result.category && !category) setCategory(result.category); })
-        .catch(() => { /* Sugestão é opcional. */ })
-        .finally(() => { if (active) setSuggesting(false); });
-    }, 700);
-    return () => { active = false; window.clearTimeout(timer); };
+    if (mode !== 'expense' || text.length < 3) { setSuggestion(null); return; }
+    // Local suggestion from the household's own past expenses: no network, no waiting.
+    const expenseNames = new Map(snapshot.categories.filter((item) => item.kind === 'expense').map((item) => [item.id, item.name]));
+    const history = snapshot.transactions.flatMap((item) => {
+      const name = expenseNames.get(item.category_id);
+      return name ? [{ description: item.description, category: name }] : [];
+    });
+    const found = suggestFromHistory(text, history);
+    setSuggestion(found);
+    if (found && !category) setCategory(found);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [description, mode]);
+  }, [description, mode, snapshot.transactions, snapshot.categories]);
   async function submit(event: React.FormEvent) {
     event.preventDefault(); setBusy(true); setError(''); setMessage('');
     try {
@@ -81,9 +79,9 @@ function Lancar() {
   return <>
     <div className="mb-6 flex gap-2" aria-label="Tipo de lançamento"><Button variant={mode === 'expense' ? 'default' : 'outline'} aria-pressed={mode === 'expense'} onClick={() => changeMode('expense')}><ArrowUpRight />Despesa</Button><Button variant={mode === 'income' ? 'default' : 'outline'} aria-pressed={mode === 'income'} onClick={() => changeMode('income')}><ArrowDownLeft />Receita</Button></div>
     {mode === 'income' ? <IncomeForm /> : <form onSubmit={submit} className="grid max-w-3xl gap-5 sm:grid-cols-2">
-      <label>Valor (R$)<input inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="0,00" required /></label>
+      <label>{installments > 1 ? 'Valor de cada parcela (R$)' : 'Valor (R$)'}<input inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="0,00" required /></label>
       <label>Descrição<input value={description} onChange={(event) => setDescription(event.target.value)} required maxLength={200} /></label>
-      <label>Categoria<input list="categories" value={category} onChange={(event) => setCategory(event.target.value)} required maxLength={80} /><datalist id="categories">{snapshot.categories.filter((item) => item.kind === 'expense').map((item) => <option key={item.id} value={item.name} />)}</datalist>{(suggesting || suggestion) && <span role="status" className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><Sparkles className="size-3.5 shrink-0 text-primary" />{suggesting ? 'Sugerindo categoria…' : <>Sugestão: <strong className="text-foreground">{suggestion}</strong>{suggestion !== category && <button type="button" className="min-h-11 font-medium text-primary underline" onClick={() => setCategory(suggestion || '')}>Usar</button>}</>}</span>}</label>
+      <label>Categoria<input list="categories" value={category} onChange={(event) => setCategory(event.target.value)} required maxLength={80} /><datalist id="categories">{snapshot.categories.filter((item) => item.kind === 'expense').map((item) => <option key={item.id} value={item.name} />)}</datalist>{suggestion && <span role="status" className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><Sparkles className="size-3.5 shrink-0 text-primary" />Sugestão: <strong className="text-foreground">{suggestion}</strong>{suggestion !== category && <button type="button" className="min-h-11 font-medium text-primary underline" onClick={() => setCategory(suggestion)}>Usar</button>}</span>}</label>
       <label>Responsável<select value={responsible} onChange={(event) => setResponsible(event.target.value)}>{snapshot.household_members.map((member) => <option key={member.user_id} value={member.user_id}>{snapshot.profiles.find((item) => item.id === member.user_id)?.full_name || 'Membro da casa'}</option>)}</select></label>
       <label>Conta ou cartão<select value={payment} onChange={(event) => setPayment(event.target.value)}><option value="">A confirmar</option>{snapshot.accounts.map((item) => <option key={item.id} value={`account:${item.id}`}>{item.name}</option>)}{snapshot.cards.map((item) => <option key={item.id} value={`card:${item.id}`}>{item.name}</option>)}</select></label>
       <label>Data<input type="date" value={date} onChange={(event) => setDate(event.target.value)} required /></label>

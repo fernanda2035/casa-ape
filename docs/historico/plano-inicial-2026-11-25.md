@@ -8,7 +8,7 @@
 - **Visual**: tema claro/escuro com botão de troca, fonte legível, botões com no mínimo 44px, layout mobile-first.
 - **Segurança**: nada financeiro salvo no navegador (só a sessão de login); sessão curta com renovação automática; logout após 15 min sem atividade.
 
-## Banco de dados (Lovable Cloud)
+## Banco de dados (Supabase)
 Todas as tabelas pedidas, com RLS ativo, sem acesso anônimo, valores em centavos (bigint), meses como date no dia 1 (com CHECK).
 - categories: nome com trim automático por trigger + índice único (household_id, lower(name)).
 - Funções auxiliares SECURITY DEFINER: `is_member(household)`, `is_owner(household)`.
@@ -41,7 +41,7 @@ Todas as tabelas pedidas, com RLS ativo, sem acesso anônimo, valores em centavo
 - Na resposta final mostro o SQL das políticas e o resultado dos testes.
 
 ## Detalhes técnicos
-- TanStack Start + Tailwind v4 + Lovable Cloud; MFA via `supabase.auth.mfa` (enroll/challenge/verify); rota protegida checa `getAuthenticatorAssuranceLevel`.
+- TanStack Start + Tailwind v4 + Supabase; MFA via `supabase.auth.mfa` (enroll/challenge/verify); rota protegida checa `getAuthenticatorAssuranceLevel`.
 - Convite por e-mail: envio de e-mail exige domínio de e-mail configurado; até lá o convite gera um link copiável.
 - Timer de inatividade no cliente (eventos de mouse/teclado/toque) → signOut.
 - Dados lidos com React Query apenas em memória.
@@ -93,7 +93,7 @@ Todas as tabelas pedidas, com RLS ativo, sem acesso anônimo, valores em centavo
 - Testes de acesso cruzado entre duas casas e entre dona e parceiro.
 - Nenhuma chave secreta no navegador; segredos só em funções do servidor.
 - Validação com zod no servidor (valores, datas, arquivo).
-- Limite de tentativas: login usa o limite nativo do Lovable Cloud; importações limitadas por contador em tabela (ex.: 10/hora por casa).
+- Limite de tentativas: login usa o limite nativo do Supabase Auth; importações limitadas por contador em tabela (ex.: 10/hora por casa).
 - Cabeçalhos CSP, X-Frame-Options, Referrer-Policy, HSTS no servidor; HTTPS já é obrigatório na hospedagem.
 - LGPD: exportar todos os meus dados (JSON + xlsx) e excluir conta e dados.
 - Logs sem valores e sem e-mails (audit_log só ids/ação).

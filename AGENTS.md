@@ -1,8 +1,8 @@
 ## Infraestrutura
 
-- Banco, login (com autenticador TOTP opcional) e arquivos rodam no Supabase local (Docker), via `npx supabase start`. Nada depende do Lovable.
+- Banco, login (com autenticador TOTP opcional) e arquivos rodam no Supabase local (Docker), via `npx supabase start`. Nenhum serviço externo é necessário.
 - Mudanças de banco: crie um arquivo NOVO em `supabase/migrations/` (nunca edite migrações já aplicadas) e teste com `npx supabase db reset`.
-- `drizzle/` é histórico do Lovable: não use mais.
+- `drizzle/` é histórico das migrações antigas: não use mais (só os testes leem de lá).
 - `src/integrations/supabase/types.ts` é gerado: regenere com `npx supabase gen types typescript --local > src/integrations/supabase/types.ts`.
 - Dados reais para popular o banco ficam em `supabase/seed.sql` (fora do Git). O modelo é `supabase/seed.example.sql`.
 - Segredos ficam em `.env` (fora do Git). Só chaves `VITE_*` públicas podem ir ao navegador.

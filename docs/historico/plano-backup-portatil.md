@@ -1,7 +1,7 @@
 # Backup portátil — Casa & Apê
 
 ## Objetivo
-Adicionar **Backup dos dados** em **Perfil e casa**, com exportação JSON, exportação de lançamentos CSV e importação para a casa ativa de um remix, inclusive em outro workspace. Não alterar os dados atuais durante a implementação ou os testes.
+Adicionar **Backup dos dados** em **Perfil e casa**, com exportação JSON, exportação de lançamentos CSV e importação para a casa ativa, inclusive em outra instalação do app. Não alterar os dados atuais durante a implementação ou os testes.
 
 ## Dados que entrarão no backup
 

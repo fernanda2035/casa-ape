@@ -6,7 +6,7 @@ import tailwindcss from "@tailwindcss/vite";
 import tsConfigPaths from "vite-tsconfig-paths";
 import path from "node:path";
 
-// Configuração própria (sem dependência do Lovable).
+// Configuração do Vite para TanStack Start + Nitro.
 // O build gera um servidor Node em .output/ — rode com `npm run start`.
 export default defineConfig(({ command }) => ({
   server: { port: 3000 },

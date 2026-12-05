@@ -1,6 +1,6 @@
 -- Esquema base do Casa & Apê.
 -- Reconstruído a partir do código do app (tipos gerados, regras do AGENTS.md e plano original),
--- porque a versão inicial do banco só existia na nuvem do Lovable e não vinha no código exportado.
+-- porque a versão inicial do banco só existia na nuvem antiga e não vinha junto com o código.
 -- As migrações seguintes (share code, backup, investimentos...) são as originais do projeto.
 
 CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;

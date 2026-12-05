@@ -22,10 +22,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { title: 'Casa & Apê | Finanças do casal' }, { name: 'description', content: 'Controle financeiro seguro para a casa e os planos do casal.' },
       { name: 'author', content: 'Casa & Apê' }, { property: 'og:title', content: 'Casa & Apê | Finanças do casal' },
       { property: 'og:description', content: 'O orçamento da casa e os planos para o apê, juntos e protegidos.' },
-      { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' },
+      { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' }, { name: 'theme-color', content: '#19533d' },
     ],
     links: [
-      { rel: 'stylesheet', href: appCss }, { rel: 'icon', href: '/favicon.ico', type: 'image/x-icon' },
+      { rel: 'stylesheet', href: appCss }, { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' },
       { rel: 'preconnect', href: 'https://fonts.googleapis.com' }, { rel: 'preconnect', href: 'https://fonts.gstatic.com', crossOrigin: 'anonymous' },
       { rel: 'stylesheet', href: 'https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap' },
     ],

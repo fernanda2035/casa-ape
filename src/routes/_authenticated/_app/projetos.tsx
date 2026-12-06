@@ -7,6 +7,7 @@ import { useCasa } from '@/components/app-shell';
 import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/page-header';
 import { InvestmentProjectForm } from '@/components/investment-project-form';
+import { ArchivedApartments } from '@/components/apartment-switcher';
 import { enableWorkspaceArea } from '@/lib/workspace.functions';
 import { investmentSummary, projectKindLabels, projectKinds, workspaceAreas } from '@/lib/workspace';
 import { money } from '@/lib/casa-types';
@@ -41,6 +42,7 @@ function Projetos() {
         {areas.apartment ? apartments.length ? <ul className="mt-3 divide-y" aria-label="Apês da casa">{apartments.map(a => <li key={a.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-2"><span className="min-w-0 break-words text-sm font-medium">{a.name}</span><Button asChild size="sm" variant="outline"><Link to="/ape" search={{ apto: a.id }} aria-label={`Abrir ${a.name}`}>Abrir<ArrowRight /></Link></Button></li>)}</ul> : <Button asChild variant="outline" className="mt-4"><Link to="/ape">Abrir apê<ArrowRight /></Link></Button> : role === 'owner' ? <Button className="mt-4" disabled={busy} onClick={() => void activate('apartment')}>{busy ? <Spinner /> : <Plus />}Criar apê</Button> : <p className="mt-3 text-sm text-muted-foreground">A pessoa responsável pela casa pode criar o apê.</p>}
       </article>
     </section>
+    {areas.apartment && <ArchivedApartments />}
     {error && <p role="alert" className="mt-4 text-sm text-destructive">{error}</p>}
     <section className="mt-8 border-t pt-6" aria-label="Meus investimentos">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3"><h3 className="min-w-0 text-lg font-semibold">Meus investimentos</h3><Button size="icon" variant="outline" aria-label="Novo investimento" title="Novo investimento" aria-expanded={creating} aria-controls="new-investment-form" onClick={() => setCreating(v => !v)}><Plus /></Button></div>

@@ -71,14 +71,14 @@ isOneToOne: false
                   ]
                 },"apartments": {
                   Row: {
-                    "created_at": string,"created_by": string,"household_id": string,"id": string,"name": string
+                    "archived_at": string | null,"created_at": string,"created_by": string,"household_id": string,"id": string,"name": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string,"household_id": string,"id"?: string,"name": string
+                    "archived_at"?: string | null,"created_at"?: string,"created_by"?: string,"household_id": string,"id"?: string,"name": string
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string,"household_id"?: string,"id"?: string,"name"?: string
+                    "archived_at"?: string | null,"created_at"?: string,"created_by"?: string,"household_id"?: string,"id"?: string,"name"?: string
                   }
                   Relationships: [
                     {
@@ -678,6 +678,9 @@ isOneToOne: false
                            },
 "create_personal_workspace":
 { Args: { "investment_kind"?: string,"investment_name"?: string,"space_name": string,"with_apartment"?: boolean,"with_house"?: boolean }; Returns: string
+                           },
+"delete_apartment":
+{ Args: { "apartment_id_input": string }; Returns: boolean
                            },
 "delete_financial_plan":
 { Args: { "plan_id_input": string }; Returns: string

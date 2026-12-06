@@ -63,7 +63,7 @@ export const removeApartmentItem = createServerFn({ method: 'POST' }).middleware
   return true;
 });
 
-const apartmentOwnerOnly = 'Só a pessoa responsável pela casa pode criar, renomear ou excluir planejamentos do apê.';
+const apartmentOwnerOnly = 'Só a pessoa responsável pela casa pode criar, renomear, arquivar ou excluir planejamentos do apê.';
 /** New apartment plan; its contract starts empty. RLS lets only the household owner insert. */
 export const createApartment = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(z.object({ household_id: z.string().uuid(), name: apartmentNameSchema })).handler(async ({ context, data }) => {
   const { data: row, error } = await context.supabase.from('apartments').insert({ household_id: data.household_id, name: data.name, created_by: context.userId }).select('id').single();
@@ -75,9 +75,18 @@ export const renameApartment = createServerFn({ method: 'POST' }).middleware([re
   if (error || !rows?.length) throw new Error(apartmentOwnerOnly);
   return true;
 });
-/** Deletes the plan; the database cascades its contract, schedule, payments, works and fund. */
+/**
+ * Deletes a plan without payments through delete_apartment; the database cascades its contract, schedule and works.
+ * With payments or fund entries the database refuses (P0001) and the screen offers to archive.
+ */
 export const deleteApartment = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(z.object({ id: z.string().uuid() })).handler(async ({ context, data }) => {
-  const { data: rows, error } = await context.supabase.from('apartments').delete().eq('id', data.id).select('id');
+  const { error } = await context.supabase.rpc('delete_apartment', { apartment_id_input: data.id });
+  if (error) throw dbError(error, 'Não foi possível excluir o planejamento.', { '42501': apartmentOwnerOnly });
+  return true;
+});
+/** Archives (hides from the selector, payments keep counting) or restores a plan. RLS lets only the owner update. */
+export const archiveApartment = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(z.object({ id: z.string().uuid(), archived: z.boolean() })).handler(async ({ context, data }) => {
+  const { data: rows, error } = await context.supabase.from('apartments').update({ archived_at: data.archived ? new Date().toISOString() : null }).eq('id', data.id).select('id');
   if (error || !rows?.length) throw new Error(apartmentOwnerOnly);
   return true;
 });

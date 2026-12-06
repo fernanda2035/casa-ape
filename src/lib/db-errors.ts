@@ -1,8 +1,11 @@
 /**
- * Database errors shown on screen. The text comes from the error code only, never from
- * the database message (which can expose table, column or policy names).
+ * Database errors shown on screen. The text comes from the error code, never from the
+ * Postgres message (which can expose table, column or policy names). The one exception is
+ * P0001: a RAISE EXCEPTION from our own functions, already written in Portuguese for people.
  */
-export type DbError = { code?: string | null } | null | undefined;
+export type DbError = { code?: string | null; message?: string | null } | null | undefined;
+/** Code of a plain RAISE EXCEPTION in our SQL functions. */
+export const RAISED = 'P0001';
 
 const common: Record<string, string> = {
   '42501': 'Você não tem permissão para isso. Se o autenticador estiver ativado, confirme o código.',
@@ -21,10 +24,11 @@ const common: Record<string, string> = {
   PGRST116: 'Registro não encontrado. Atualize a página.',
 };
 
-/** Message for a failed database call: per-call text for a code, then the common text, then `fallback`. */
+/** Message for a failed database call: per-call text for a code, our own P0001 text as is, then the common text, then `fallback`. */
 export function dbMessage(error: DbError, fallback: string, byCode: Record<string, string> = {}) {
   const code = error?.code ?? '';
-  return byCode[code] ?? common[code] ?? fallback;
+  const raised = code === RAISED ? error?.message?.trim().slice(0, 300) : '';
+  return byCode[code] ?? (raised || common[code] || fallback);
 }
 export function dbError(error: DbError, fallback: string, byCode: Record<string, string> = {}) {
   return new Error(dbMessage(error, fallback, byCode));

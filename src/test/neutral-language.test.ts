@@ -86,7 +86,7 @@ describe('Textos neutros nas telas e mensagens', () => {
   });
   it('títulos e chamadas novas', () => {
     const all = screens.map(([, text]) => text).join('\n');
-    for (const phrase of ['Finanças da casa', 'Finanças da casa, sem complicar', 'Um plano para toda a casa', 'Privacidade para cada pessoa', 'Seu futuro, com clareza', 'O mês da casa', 'das outras pessoas da casa', 'Com toda a renda da casa', "'Minha casa'", 'O apê', 'Rumo às chaves', 'Todos da casa', '>Depósito<', '>Gasto com o apê<', 'Quanto havia em conta', 'Entre ou crie sua conta para usar o código de convite', 'Link do produto', 'Valor pago (R$)', 'Ver produto', '<Users className=']) {
+    for (const phrase of ['Finanças da casa', 'Finanças da casa, sem complicar', 'Um plano para toda a casa', 'Privacidade para cada pessoa', 'Seu futuro, com clareza', 'O mês da casa', 'das outras pessoas da casa', 'Minha renda + receitas da casa', "'Minha casa'", 'O apê', 'Rumo às chaves', 'Todos da casa', '>Depósito<', '>Gasto com o apê<', 'Quanto havia em conta', 'Entre ou crie sua conta para usar o código de convite', 'Link do produto', 'Valor pago (R$)', 'Ver produto', '<Users className=']) {
       expect(all, phrase).toContain(phrase);
     }
   });

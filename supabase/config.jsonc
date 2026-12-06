@@ -4,9 +4,7 @@
   // https://supabase.com/docs/guides/local-development/cli/config
   // A string used to distinguish different Supabase projects on the same host. Defaults to the
   // working directory name when running `supabase init`.
-  // Não mude agora: um project_id novo cria outros volumes no Docker, ou seja, um banco local novo e vazio.
-  // Se um dia mudar, exporte o backup antes (Perfil e casa) e importe depois.
-  "project_id": "nestmates-money-and-milestones",
+  "project_id": "casa-ape",
 
   "api": {
     "enabled": true,

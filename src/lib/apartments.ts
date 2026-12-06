@@ -2,13 +2,17 @@ import type { Row, Snapshot } from './casa-types';
 
 /** Tables whose rows belong to one apartment plan (apartment_id). */
 export const apartmentTables = ['property_plan', 'property_commitments', 'property_series', 'property_series_payments', 'works_progress', 'apartment_fund_entries'] as const;
-export const DELETE_APARTMENT_WARNING = 'Isso apaga contrato, parcelas, obra e caixinha deste planejamento.';
+export const DELETE_APARTMENT_WARNING = 'Isso apaga contrato, parcelas e obra deste planejamento. Se já houver pagamentos ou movimentos na caixinha, arquive em vez de excluir.';
+export const ARCHIVE_APARTMENT_WARNING = 'Arquivar esconde este planejamento do seletor. Os pagamentos já registrados continuam contando no saldo, e dá para restaurar em Projetos.';
 
-/** The household's apartment plans, oldest first (the first one is the default). */
+const byAge = (a: Row<'apartments'>, b: Row<'apartments'>) => a.created_at.localeCompare(b.created_at) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
+/** The household's active apartment plans, oldest first (the first one is the default). Archived plans are left out. */
 export function householdApartments(snapshot: Snapshot, householdId: string): Row<'apartments'>[] {
-  return snapshot.apartments
-    .filter((apartment) => apartment.household_id === householdId)
-    .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.name.localeCompare(b.name) || a.id.localeCompare(b.id));
+  return snapshot.apartments.filter((apartment) => apartment.household_id === householdId && !apartment.archived_at).sort(byAge);
+}
+/** Archived plans of the household, oldest first: listed in Projetos to be restored. */
+export function archivedApartments(snapshot: Snapshot, householdId: string): Row<'apartments'>[] {
+  return snapshot.apartments.filter((apartment) => apartment.household_id === householdId && apartment.archived_at).sort(byAge);
 }
 
 /** The URL choice wins, then the last apartment seen, then the first one; ids from another household are ignored. */
@@ -19,14 +23,17 @@ export function pickApartment(apartments: Pick<Row<'apartments'>, 'id'>[], fromU
 
 /**
  * The snapshot seen through one apartment: its contract, schedule, works and fund only.
- * Payments on another apartment's items leave too, so Início, Apê and Previsão count one plan.
+ * Payments on another active apartment's items leave too, so Início, Apê and Previsão count one plan.
+ * Payments already made on archived plans stay: that money has left the account, so the balance keeps it.
  */
 export function forApartment(snapshot: Snapshot, apartmentId: string | null): Snapshot {
   const mine = <T extends { apartment_id: string }>(rows: T[]) => rows.filter((row) => row.apartment_id === apartmentId);
   const commitments = mine(snapshot.property_commitments);
   const series = mine(snapshot.property_series);
-  const commitmentIds = new Set(commitments.map((item) => item.id));
-  const seriesIds = new Set(series.map((item) => item.id));
+  const archived = new Set(snapshot.apartments.filter((apartment) => apartment.archived_at).map((apartment) => apartment.id));
+  const counted = <T extends { id: string; apartment_id: string }>(rows: T[]) => new Set(rows.filter((row) => row.apartment_id === apartmentId || archived.has(row.apartment_id)).map((row) => row.id));
+  const commitmentIds = counted(snapshot.property_commitments);
+  const seriesIds = counted(snapshot.property_series);
   return {
     ...snapshot,
     property_plan: mine(snapshot.property_plan),

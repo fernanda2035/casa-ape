@@ -214,7 +214,7 @@ describe('RPC real executada só em PostgreSQL local descartável', () => {
   it('mantém dois apês separados ao exportar e importar', async () => {
     const two = backupFixture();
     const other = '00000000-0000-4000-8000-000000000007';
-    two.apartments.push({ id: other, household_id: sourceHouse, name: 'Apê da praia', created_by: sourceUser, created_at: '2026-12-05T21:00:00.000Z' });
+    two.apartments.push({ id: other, household_id: sourceHouse, name: 'Apê da praia', created_by: sourceUser, created_at: '2026-12-05T21:00:00.000Z', archived_at: null });
     two.property_plan.push({ ...two.property_plan[0]!, apartment_id: other, saved_today_cents: 777, assumptions: {} });
     two.apartment_fund_entries.push({ ...two.apartment_fund_entries[0]!, id: '00000000-0000-4000-8000-000000000008', apartment_id: other, amount_cents: 1234, description: 'Praia' });
     const backup = exportBackup(two, sourceHouse, sourceUser, '2026-12-05T20:20:00.000Z');

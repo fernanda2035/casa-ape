@@ -29,7 +29,7 @@ export function backupFixture(): Snapshot {
   s.card_purchases = [{ ...base, id: id(), description: 'Compra', card_id: cardId, category_id: expenseId, total_cents: 150000, installments: 3, first_month: '2026-12-01', scope: 'personal' }];
   s.card_payment_plan = [{ ...base, id: id(), month: '2026-12-01', amount_cents: 50000, scope: 'personal' }];
   s.card_monthly_payments = [{ ...base, id: id(), card_id: cardId, month: '2026-12-01', amount_cents: 25000, scope: 'personal' }];
-  s.apartments = [{ ...base, id: sourceApartment, name: 'Meu apê', created_at: stamp }];
+  s.apartments = [{ ...base, id: sourceApartment, name: 'Meu apê', created_at: stamp, archived_at: null }];
   const links: Record<string, string> = {};
   for (const schedule of contractSchedule(sampleContract)) {
     const itemId = id(); links[schedule.key] = itemId;

@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { Spinner } from '@/components/spinner';
 import { useServerFn } from '@tanstack/react-start';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { Archive, ArchiveRestore, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useCasa } from './app-shell';
 import { Button } from './ui/button';
-import { createApartment, deleteApartment, renameApartment } from '@/lib/casa.functions';
+import { archiveApartment, createApartment, deleteApartment, renameApartment } from '@/lib/casa.functions';
 import { apartmentNameSchema } from '@/lib/finance-inputs';
-import { DELETE_APARTMENT_WARNING } from '@/lib/apartments';
+import { ARCHIVE_APARTMENT_WARNING, DELETE_APARTMENT_WARNING, archivedApartments } from '@/lib/apartments';
 
 /** "Mostrando: <nome>" — only when the household has more than one apartment plan. */
 export function ApartmentSwitcher({ onSelect }: { onSelect?: (id: string) => void }) {
@@ -20,12 +20,13 @@ export function ApartmentSwitcher({ onSelect }: { onSelect?: (id: string) => voi
   </label>;
 }
 
-/** Owner-only: new plan (empty contract), rename and delete. `onOpen` shows a plan by id, or the default one with null. */
+/** Owner-only: new plan (empty contract), rename, archive and delete. `onOpen` shows a plan by id, or the default one with null. */
 export function ApartmentManager({ onOpen }: { onOpen: (id: string | null) => void }) {
   const { household, role, apartment, refresh } = useCasa();
   const create = useServerFn(createApartment);
   const rename = useServerFn(renameApartment);
   const remove = useServerFn(deleteApartment);
+  const archive = useServerFn(archiveApartment);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   if (role !== 'owner') return null;
@@ -51,6 +52,10 @@ export function ApartmentManager({ onOpen }: { onOpen: (id: string | null) => vo
     const name = askName(apartment.name);
     if (name && name !== apartment.name) void run(async () => { await rename({ data: { id: apartment.id, name } }); return undefined; });
   }
+  function store() {
+    if (!apartment || !window.confirm(ARCHIVE_APARTMENT_WARNING)) return;
+    void run(async () => { await archive({ data: { id: apartment.id, archived: true } }); return null; });
+  }
   function drop() {
     if (!apartment || !window.confirm(DELETE_APARTMENT_WARNING)) return;
     void run(async () => { await remove({ data: { id: apartment.id } }); return null; });
@@ -58,7 +63,33 @@ export function ApartmentManager({ onOpen }: { onOpen: (id: string | null) => vo
   return <div className="flex flex-wrap items-center gap-2">
     <Button size="sm" disabled={busy} onClick={add}>{busy ? <Spinner /> : <Plus />}Novo planejamento</Button>
     {apartment && <Button size="sm" variant="outline" disabled={busy} onClick={edit}><Pencil />Renomear</Button>}
+    {apartment && <Button size="sm" variant="outline" disabled={busy} onClick={store}><Archive />Arquivar</Button>}
     {apartment && <Button size="sm" variant="outline" disabled={busy} onClick={drop}><Trash2 />Excluir</Button>}
     {error && <p role="alert" className="w-full text-sm text-destructive">{error}</p>}
   </div>;
+}
+
+/** Archived apartment plans of the household; the owner can restore each one to the selector. */
+export function ArchivedApartments() {
+  const { snapshot, household, role, refresh, selectApartment } = useCasa();
+  const archive = useServerFn(archiveApartment);
+  const [restoring, setRestoring] = useState<string | null>(null);
+  const [error, setError] = useState('');
+  const archived = archivedApartments(snapshot, household.id);
+  if (!archived.length) return null;
+  async function restore(id: string) {
+    setRestoring(id); setError('');
+    try { await archive({ data: { id, archived: false } }); await refresh(); selectApartment(id); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : 'Não foi possível restaurar.'); }
+    finally { setRestoring(null); }
+  }
+  return <section className="mt-4 min-w-0 rounded-lg border bg-card p-5" aria-labelledby="archived-apartments-title">
+    <h3 id="archived-apartments-title" className="text-base font-semibold">Apês arquivados</h3>
+    <p className="mt-1 text-sm text-muted-foreground">Não aparecem no seletor, mas os pagamentos já registrados continuam contando no saldo.</p>
+    <ul className="mt-3 divide-y">{archived.map((item) => <li key={item.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-2">
+      <span className="min-w-0 break-words text-sm font-medium">{item.name}</span>
+      {role === 'owner' && <Button size="sm" variant="outline" aria-label={`Restaurar – ${item.name}`} disabled={restoring !== null} onClick={() => void restore(item.id)}>{restoring === item.id ? <Spinner label="Restaurando…" /> : <ArchiveRestore />}Restaurar</Button>}
+    </li>)}</ul>
+    {error && <p role="alert" className="mt-2 text-sm text-destructive">{error}</p>}
+  </section>;
 }

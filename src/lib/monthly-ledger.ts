@@ -147,3 +147,15 @@ export function upcomingDue(snapshot: Snapshot, userId: string, today: string, d
   }
   return out.sort((a, b) => Number(b.overdue) - Number(a.overdue) || a.date.localeCompare(b.date) || b.amount - a.amount);
 }
+
+/**
+ * The due list as Início shows it: overdue items only from the last `days` days (60 by default), unless `all`.
+ * `overdue` is the full count of overdue items, for "Ver todos (N)".
+ */
+export function recentDue(items: Upcoming[], today: string, all = false, days = 60) {
+  const start = new Date(`${today}T12:00:00Z`); start.setUTCDate(start.getUTCDate() - days);
+  const from = start.toISOString().slice(0, 10);
+  const overdue = items.filter((item) => item.overdue).length;
+  const shown = all ? items : items.filter((item) => !item.overdue || item.date >= from);
+  return { shown, overdue, hidden: items.length - shown.length };
+}

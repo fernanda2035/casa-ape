@@ -5,8 +5,10 @@
 --   1. Copie este arquivo para supabase/seed.sql (o seed.sql fica FORA do Git,
 --      porque vai ter seus dados reais).
 --   2. Edite os valores abaixo.
---   3. Rode:  npx supabase db reset
---      (apaga o banco local, recria tudo e roda este seed).
+--   3. Rode:  npm run db:reset
+--      (APAGA o banco local, recria tudo e roda este seed; exporte o backup antes).
+--
+-- Os valores abaixo são fictícios. O seed.sql não vai para o Git.
 --
 -- Valores em centavos: R$ 1.234,56 = 123456.
 -- Meses sempre no dia 1: '2026-12-01'.
@@ -20,7 +22,8 @@ DECLARE
   senha     text := 'troque-esta-senha';
   nome      text := 'Seu nome';
   casa      uuid := '00000000-0000-4000-8000-0000000000aa';
-  nome_casa text := 'Nossa casa';
+  nome_casa text := 'Minha casa';
+  pronome   text := 'neutro';  -- 'feminino', 'masculino' ou 'neutro'
   ape       uuid := '00000000-0000-4000-8000-0000000000bb';
   nome_ape  text := 'Meu apê';
   c         uuid;  -- auxiliar
@@ -36,6 +39,8 @@ BEGIN
           '{"provider":"email","providers":["email"]}', jsonb_build_object('full_name', nome), now(), now(), '', '', '', '');
   INSERT INTO auth.identities (id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
   VALUES (gen_random_uuid(), eu, eu::text, jsonb_build_object('sub', eu::text, 'email', email), 'email', now(), now(), now());
+  -- O perfil é criado pelo gatilho do login; aqui só escolhemos o pronome.
+  UPDATE public.profiles SET pronoun = pronome WHERE id = eu;
 
   -- ── Casa (house_enabled/apartment_enabled ligam as áreas Casa e Apê) ──
   INSERT INTO public.households (id, name, created_by, opening_balance_cents, house_enabled, apartment_enabled)
@@ -51,8 +56,8 @@ BEGIN
     (casa, 'Salário',     'income',  NULL,   eu);
 
   -- ── Contas e cartões ──
-  INSERT INTO public.accounts (household_id, name, kind, created_by) VALUES (casa, 'Nubank conta', 'bank', eu);
-  INSERT INTO public.cards (household_id, name, due_day, closing_day, scope, created_by) VALUES (casa, 'Nubank cartão', 10, 3, 'personal', eu);
+  INSERT INTO public.accounts (household_id, name, kind, created_by) VALUES (casa, 'Conta corrente', 'bank', eu);
+  INSERT INTO public.cards (household_id, name, due_day, closing_day, scope, created_by) VALUES (casa, 'Cartão exemplo', 10, 3, 'personal', eu);
 
   -- ── Lançamentos avulsos ──
   -- scope: 'house' (casa) ou 'personal'; nature: 'fixed', 'variable'

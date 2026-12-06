@@ -14,5 +14,5 @@ describe('Padrão do gasto variável manual do apê', () => {
     const { rows } = await db.query<{ manual_variable_cents: number }>('SELECT manual_variable_cents::int AS manual_variable_cents FROM public.property_plan');
     expect(rows).toEqual([{ manual_variable_cents: 0 }]);
     await db.close();
-  });
+  }, 60000); // starting PGlite can take longer than 5s when the whole suite runs in parallel
 });

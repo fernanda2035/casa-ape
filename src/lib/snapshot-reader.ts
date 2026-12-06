@@ -8,7 +8,7 @@ export const pageOrder: Record<Table, string[]> = {
   transactions: ['id'], plans: ['id'], card_payment_plan: ['id'], card_purchases: ['id'], card_monthly_payments: ['id'], apartments: ['id'],
   property_plan: ['apartment_id'], property_commitments: ['id'], property_series: ['id'], property_series_payments: ['series_id', 'month'],
   financial_payments: ['id'], works_progress: ['household_id', 'apartment_id', 'month'], home_items: ['id'], recurring_incomes: ['id'],
-  apartment_fund_entries: ['id'], investment_projects: ['id'], investment_entries: ['id'],
+  apartment_fund_entries: ['id'], investment_projects: ['id'], investment_entries: ['id'], market_rates: ['user_id'],
 };
 
 type Page = PromiseLike<{ data: unknown[] | null; error: unknown }>;

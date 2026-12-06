@@ -18,14 +18,14 @@ describe('Começo pessoal e investimentos', () => {
     expect(investmentSummary([{ kind: 'deposit', amount_cents: 100000 }, { kind: 'withdrawal', amount_cents: 20000 }, { kind: 'yield', amount_cents: 5000 }, { kind: 'yield', amount_cents: -1000 }])).toEqual({ deposits: 100000, withdrawals: 20000, yields: 4000, balance: 84000 });
   });
   it('rendimentos negativos são válidos, aportes negativos não', () => {
-    const entry = { household_id: sourceHouse, project_id: sourceHouse, entry_date: '2026-12-05', amount_cents: -100, description: '' };
+    const entry = { id: sourceHouse, household_id: sourceHouse, project_id: sourceHouse, entry_date: '2026-12-05', amount_cents: -100, description: '' };
     expect(investmentEntrySchema.safeParse({ ...entry, kind: 'yield' }).success).toBe(true);
     expect(investmentEntrySchema.safeParse({ ...entry, kind: 'deposit' }).success).toBe(false);
   });
   it('investimentos não mudam os saldos já calculados do orçamento', () => {
     const snapshot = backupFixture();
     const before = monthlyLedger(snapshot, snapshot.profiles[0]?.id ?? '');
-    snapshot.investment_entries = [{ id: sourceHouse, household_id: sourceHouse, project_id: sourceHouse, created_by: '', kind: 'deposit', amount_cents: 100000, entry_date: '2026-12-05', description: '', created_at: '2026-12-05T21:00:00Z' }];
+    snapshot.investment_entries = [{ id: sourceHouse, household_id: sourceHouse, project_id: sourceHouse, created_by: '', kind: 'deposit', amount_cents: 100000, entry_date: '2026-12-05', description: '', created_at: '2026-12-05T21:00:00Z', transaction_id: null }];
     expect(monthlyLedger(snapshot, snapshot.profiles[0]?.id ?? '')).toEqual(before);
   });
 });

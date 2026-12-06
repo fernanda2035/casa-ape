@@ -91,3 +91,16 @@ describe('Textos neutros nas telas e mensagens', () => {
     }
   });
 });
+
+describe('Investimentos: textos novos neutros', () => {
+  const paths = ['supabase/migrations/20261126000023_investment_returns.sql', 'src/lib/investment-projection.ts', 'src/components/market-rates-card.tsx', 'src/components/emergency-reserve-card.tsx', 'src/components/investment-project-form.tsx', 'src/components/projection-chart.tsx', 'src/routes/_authenticated/_app/investimentos.$id.tsx', 'src/routes/_authenticated/_app/projetos.tsx'];
+  const text = paths.map((path) => readFileSync(path, 'utf8')).join('\n');
+  it.each(['dona', 'Dona', 'dono', 'parceir', 'casal', 'vocês', 'sua esposa', 'seu marido'])('nenhum texto novo usa "%s"', (word) => {
+    expect(text).not.toContain(word);
+  });
+  it('os textos pedidos estão nas telas', () => {
+    for (const phrase of ['Taxas de referência', 'Confira as taxas atuais no site do seu banco ou do Banco Central', 'Atualizado em', 'Também lançar no meu Pessoal', 'Reserva de emergência', 'Quantos meses de gastos?', 'Média de gastos', 'Criar minha reserva', 'Reserva costuma ficar onde dá para sacar no mesmo dia.', 'não atinge no período', 'O IOF']) {
+      expect(text, phrase).toContain(phrase);
+    }
+  });
+});

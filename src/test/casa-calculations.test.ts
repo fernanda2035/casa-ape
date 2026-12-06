@@ -10,7 +10,7 @@ const transaction = (values: Partial<Row<'transactions'>>): Row<'transactions'> 
   installment_no: 1, installment_total: 1, plan_id: null, recurring_income_id: null, created_by: 'owner', ...values,
 });
 const snapshot = (transactions: Row<'transactions'>[]): Snapshot => ({
-  profiles: [], households: [], household_members: [], accounts: [], cards: [], plans: [], card_payment_plan: [], card_purchases: [], investment_projects: [], investment_entries: [],
+  profiles: [], households: [], household_members: [], accounts: [], cards: [], plans: [], card_payment_plan: [], card_purchases: [], investment_projects: [], investment_entries: [], market_rates: [],
   card_monthly_payments: [], apartments: [], property_plan: [], property_commitments: [], property_series: [], property_series_payments: [], financial_payments: [], works_progress: [], home_items: [], recurring_incomes: [], apartment_fund_entries: [],
   categories: [
     { id: 'expense', household_id: 'h', name: 'Mercado', kind: 'expense', monthly_cap_cents: null, created_by: 'owner' },

@@ -1,7 +1,7 @@
 import type { Database } from '@/integrations/supabase/types';
 export type Tables = Database['public']['Tables'];
 export type Row<T extends keyof Tables> = Tables[T]['Row'];
-export const dataTables = ['profiles','households','household_members','categories','accounts','cards','transactions','plans','card_payment_plan','card_purchases','card_monthly_payments','apartments','property_plan','property_commitments','property_series','property_series_payments','financial_payments','works_progress','home_items','recurring_incomes','apartment_fund_entries','investment_projects','investment_entries'] as const;
+export const dataTables = ['profiles','households','household_members','categories','accounts','cards','transactions','plans','card_payment_plan','card_purchases','card_monthly_payments','apartments','property_plan','property_commitments','property_series','property_series_payments','financial_payments','works_progress','home_items','recurring_incomes','apartment_fund_entries','investment_projects','investment_entries','market_rates'] as const;
 export type Snapshot = { [K in typeof dataTables[number]]: Tables[K]['Row'][] };
 export const money = (cents: number) => new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(cents/100);
 export const today = () => new Date().toLocaleDateString('en-CA',{timeZone:'America/Sao_Paulo'});

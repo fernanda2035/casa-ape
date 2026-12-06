@@ -37,7 +37,7 @@ Os saldos de cada pessoa contam os lançamentos da casa mais os seus próprios.
 | **Previsão** | Saldo de cada mês e acumulado nos próximos anos, meses negativos e onde cortar. |
 | **Apê** | Um ou mais planejamentos de apê, cada um com contrato, pagamentos e caixinha; um seletor troca entre eles, e os que já acabaram podem ser arquivados. |
 | **Lista da casa** | Compras para a casa nova, por prioridade, com valor previsto e pago. |
-| **Projetos e investimentos** | Liga as áreas da casa e do apê, restaura apês arquivados e acompanha investimentos com aportes, resgates e rendimentos. |
+| **Projetos e investimentos** | Liga as áreas da casa e do apê, restaura apês arquivados e acompanha investimentos com aportes, resgates e rendimentos, projeção da rentabilidade (pré, CDI ou IPCA+, com imposto de renda) e reserva de emergência. |
 | **Perfil e casa** | Nome, foto e pronome, autenticador opcional, convite por código, saldo inicial e backup dos dados. |
 
 ## Como rodar do zero

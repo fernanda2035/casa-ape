@@ -11,12 +11,12 @@
 - **Vários apês:** uma casa pode ter vários planejamentos, cada um com seu contrato (entrada, mensais, intermediárias, FGTS, juros de obra e Caixa), cenário original ou adiado, pagamentos e caixinha.
 - **Lista da casa nova:** itens por prioridade, valor previsto e pago, meta até as chaves.
 - **Previsão:** saldo mês a mês e acumulado, meses negativos, onde cortar; o mesmo cálculo (`monthlyLedger`) do Início e do Apê.
-- **Investimentos:** projetos privados de quem os criou, com aportes, resgates e rendimentos.
+- **Investimentos:** projetos privados de quem os criou, com instituição, produto, taxa (pré, % do CDI ou IPCA+), liquidez, vencimento e aporte mensal; projeção mês a mês com imposto de renda regressivo e data da meta; taxas de referência (CDI e IPCA) digitadas pela própria pessoa; aportes e resgates lançados também no Pessoal.
+- **Reserva de emergência:** meta em meses de gastos, pela média dos últimos 6 meses fechados (ou um valor digitado), com quanto falta e em quantos meses completa.
 - **Segurança:** regras de acesso no banco (RLS), autenticador opcional, saída por inatividade com aviso, nada financeiro guardado no navegador.
 - **Backup:** exportação em JSON (versão 2) e CSV, importação com prévia e substituição protegida.
 - **Acessibilidade:** navegação por teclado nas abas e escolhas, rótulos com o nome do item, textos de no mínimo 12px, menu "Mais" no celular.
 
 ## Próximos passos
 
-- [ ] **Investimentos com reserva:** separar dinheiro de reserva dentro dos investimentos e mostrar quanto já está guardado.
 - [ ] **Aba Carro:** planejar e acompanhar os custos de um carro, no mesmo modelo das outras áreas.

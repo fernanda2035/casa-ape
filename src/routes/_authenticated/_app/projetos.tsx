@@ -8,6 +8,8 @@ import { Button } from '@/components/ui/button';
 import { PageHeader } from '@/components/page-header';
 import { InvestmentProjectForm } from '@/components/investment-project-form';
 import { ArchivedApartments } from '@/components/apartment-switcher';
+import { EmergencyReserveCard } from '@/components/emergency-reserve-card';
+import { MarketRatesCard } from '@/components/market-rates-card';
 import { enableWorkspaceArea } from '@/lib/workspace.functions';
 import { investmentSummary, projectKindLabels, projectKinds, workspaceAreas } from '@/lib/workspace';
 import { money } from '@/lib/casa-types';
@@ -48,7 +50,9 @@ function Projetos() {
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3"><h3 className="min-w-0 text-lg font-semibold">Meus investimentos</h3><Button size="icon" variant="outline" aria-label="Novo investimento" title="Novo investimento" aria-expanded={creating} aria-controls="new-investment-form" onClick={() => setCreating(v => !v)}><Plus /></Button></div>
       {creating && <div id="new-investment-form" className="mt-5 max-w-xl"><InvestmentProjectForm onDone={id => { setCreating(false); void navigate({ to: '/investimentos/$id', params: { id } }); }} /></div>}
       {projects.length ? <ul className="mt-4 grid gap-4 sm:grid-cols-2">{projects.map(p => { const summary = investmentSummary((snapshot.investment_entries ?? []).filter(e => e.project_id === p.id)); const kind = projectKinds.find(k => k === p.kind) ?? 'both'; return <li key={p.id} className="min-w-0 rounded-lg border bg-card p-5"><TrendingUp className="size-5 text-primary" /><h4 className="mt-3 break-words font-semibold">{p.name}</h4><p className="mt-1 text-xs text-muted-foreground">{projectKindLabels[kind]}</p><p className="mt-3 font-display text-xl font-semibold">{money(summary.balance)}</p>{p.target_cents > 0 && <p className="mt-1 text-xs text-muted-foreground">Meta: {money(p.target_cents)}</p>}<Button asChild variant="outline" className="mt-4"><Link to="/investimentos/$id" params={{ id: p.id }}>Abrir investimento<ArrowRight /></Link></Button></li>; })}</ul> : <p className="mt-4 text-sm text-muted-foreground">Nenhum investimento cadastrado.</p>}
-      <p className="mt-5 text-xs text-muted-foreground">Investimentos têm saldo separado do orçamento. O backup ainda não inclui estes projetos e movimentos.</p>
+      <p className="mt-5 text-xs text-muted-foreground">Investimentos são só seus e têm saldo separado do orçamento. O backup não inclui estes projetos, movimentos e taxas.</p>
     </section>
+    <EmergencyReserveCard />
+    <div className="mt-8"><MarketRatesCard /></div>
   </>;
 }

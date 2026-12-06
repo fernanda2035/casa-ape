@@ -335,14 +335,14 @@ isOneToOne: false
                   ]
                 },"investment_entries": {
                   Row: {
-                    "amount_cents": number,"created_at": string,"created_by": string,"description": string,"entry_date": string,"household_id": string,"id": string,"kind": string,"project_id": string
+                    "amount_cents": number,"created_at": string,"created_by": string,"description": string,"entry_date": string,"household_id": string,"id": string,"kind": string,"project_id": string,"transaction_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount_cents": number,"created_at"?: string,"created_by"?: string,"description"?: string,"entry_date": string,"household_id": string,"id"?: string,"kind": string,"project_id": string
+                    "amount_cents": number,"created_at"?: string,"created_by"?: string,"description"?: string,"entry_date": string,"household_id": string,"id"?: string,"kind": string,"project_id": string,"transaction_id"?: string | null
                   }
                   Update: {
-                    "amount_cents"?: number,"created_at"?: string,"created_by"?: string,"description"?: string,"entry_date"?: string,"household_id"?: string,"id"?: string,"kind"?: string,"project_id"?: string
+                    "amount_cents"?: number,"created_at"?: string,"created_by"?: string,"description"?: string,"entry_date"?: string,"household_id"?: string,"id"?: string,"kind"?: string,"project_id"?: string,"transaction_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -357,18 +357,24 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "investment_projects"
       referencedColumns: ["id","household_id"]
+    },{
+      foreignKeyName: "investment_entries_transaction_id_fkey"
+      columns: ["transaction_id"]
+isOneToOne: true
+      referencedRelation: "transactions"
+      referencedColumns: ["id"]
     }
                   ]
                 },"investment_projects": {
                   Row: {
-                    "created_at": string,"created_by": string,"household_id": string,"id": string,"kind": string,"name": string,"target_cents": number,"target_date": string | null
+                    "created_at": string,"created_by": string,"household_id": string,"id": string,"institution": string | null,"is_emergency_reserve": boolean,"kind": string,"liquidity": string,"liquidity_days": number | null,"maturity_date": string | null,"monthly_contribution_cents": number,"name": string,"product": string | null,"rate_type": string,"rate_value": number | null,"reserve_expense_cents": number | null,"reserve_months": number,"target_cents": number,"target_date": string | null,"tax_exempt": boolean
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"created_by"?: string,"household_id": string,"id"?: string,"kind": string,"name": string,"target_cents"?: number,"target_date"?: string | null
+                    "created_at"?: string,"created_by"?: string,"household_id": string,"id"?: string,"institution"?: string | null,"is_emergency_reserve"?: boolean,"kind": string,"liquidity"?: string,"liquidity_days"?: number | null,"maturity_date"?: string | null,"monthly_contribution_cents"?: number,"name": string,"product"?: string | null,"rate_type"?: string,"rate_value"?: number | null,"reserve_expense_cents"?: number | null,"reserve_months"?: number,"target_cents"?: number,"target_date"?: string | null,"tax_exempt"?: boolean
                   }
                   Update: {
-                    "created_at"?: string,"created_by"?: string,"household_id"?: string,"id"?: string,"kind"?: string,"name"?: string,"target_cents"?: number,"target_date"?: string | null
+                    "created_at"?: string,"created_by"?: string,"household_id"?: string,"id"?: string,"institution"?: string | null,"is_emergency_reserve"?: boolean,"kind"?: string,"liquidity"?: string,"liquidity_days"?: number | null,"maturity_date"?: string | null,"monthly_contribution_cents"?: number,"name"?: string,"product"?: string | null,"rate_type"?: string,"rate_value"?: number | null,"reserve_expense_cents"?: number | null,"reserve_months"?: number,"target_cents"?: number,"target_date"?: string | null,"tax_exempt"?: boolean
                   }
                   Relationships: [
                     {
@@ -378,6 +384,20 @@ isOneToOne: false
       referencedRelation: "households"
       referencedColumns: ["id"]
     }
+                  ]
+                },"market_rates": {
+                  Row: {
+                    "cdi_annual": number | null,"ipca_annual": number | null,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cdi_annual"?: number | null,"ipca_annual"?: number | null,"updated_at"?: string,"user_id"?: string
+                  }
+                  Update: {
+                    "cdi_annual"?: number | null,"ipca_annual"?: number | null,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
                   ]
                 },"plans": {
                   Row: {
@@ -697,6 +717,9 @@ isOneToOne: false
 "import_household_backup":
 { Args: { "confirmation"?: string,"expected_revision": string,"h": string,"payload": Json }; Returns: Json
                            },
+"import_household_backup_core":
+{ Args: { "confirmation"?: string,"expected_revision": string,"h": string,"payload": Json }; Returns: Json
+                           },
 "is_active_member":
 { Args: { "h": string,"person": string }; Returns: boolean
                            },
@@ -721,6 +744,9 @@ isOneToOne: false
 "read_household_backup":
 { Args: { "h": string }; Returns: Json
                            },
+"record_investment_entry":
+{ Args: { "also_personal"?: boolean,"amount": number,"entry_date": string,"entry_description"?: string,"entry_id": string,"entry_kind": string,"project": string }; Returns: string
+                           },
 "remove_member":
 { Args: { "h": string,"member": string }; Returns: boolean
                            },
@@ -735,6 +761,9 @@ isOneToOne: false
                            },
 "set_entry_due_day":
 { Args: { "due_day": number,"entry_id": string,"whole_series"?: boolean }; Returns: number
+                           },
+"set_market_rates":
+{ Args: { "cdi"?: number,"ipca"?: number }; Returns: string
                            },
 "transfer_ownership":
 { Args: { "h": string,"member": string }; Returns: boolean

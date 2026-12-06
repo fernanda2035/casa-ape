@@ -7,7 +7,7 @@ function fixture() {
   const base = snapshot.profiles[0];
   if (!base) throw new Error('Missing fixture profile');
   snapshot.profiles.push({ ...base, id: partnerUser, full_name: 'Amado exemplo', email: 'privado@example.test' }, { ...base, id: targetUser });
-  snapshot.household_members.push({ household_id: sourceHouse, user_id: partnerUser, role: 'partner' }, { household_id: targetHouse, user_id: targetUser, role: 'owner' });
+  snapshot.household_members.push({ household_id: sourceHouse, user_id: partnerUser, role: 'partner', left_at: null }, { household_id: targetHouse, user_id: targetUser, role: 'owner', left_at: null });
   return snapshot;
 }
 

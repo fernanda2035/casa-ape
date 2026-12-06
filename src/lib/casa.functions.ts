@@ -91,6 +91,26 @@ export const archiveApartment = createServerFn({ method: 'POST' }).middleware([r
   return true;
 });
 
+const memberInput = z.object({ household_id: z.string().uuid(), user_id: z.string().uuid() });
+/** The person responsible removes a member: the history stays and the person becomes an ex-member. */
+export const removeMember = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(memberInput).handler(async ({ context, data }) => {
+  const { error } = await context.supabase.rpc('remove_member', { h: data.household_id, member: data.user_id });
+  if (error) throw dbError(error, 'Não foi possível remover da casa. Tente novamente.', { P0002: 'Essa pessoa não faz parte da casa.' });
+  return true;
+});
+/** A member leaves the house; the person responsible first passes the role on (or is alone). */
+export const leaveHousehold = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(z.object({ household_id: z.string().uuid() })).handler(async ({ context, data }) => {
+  const { error } = await context.supabase.rpc('leave_household', { h: data.household_id });
+  if (error) throw dbError(error, 'Não foi possível sair da casa. Tente novamente.', { P0002: 'Você não faz parte desta casa.' });
+  return true;
+});
+/** The person responsible passes the role to another active member and becomes a member. */
+export const transferOwnership = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(memberInput).handler(async ({ context, data }) => {
+  const { error } = await context.supabase.rpc('transfer_ownership', { h: data.household_id, member: data.user_id });
+  if (error) throw dbError(error, 'Não foi possível passar a responsabilidade. Tente novamente.');
+  return true;
+});
+
 /** Income and, when asked, its monthly repetition: one database transaction, safe to retry with the same id. */
 export const createIncome = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(incomeSchema).handler(async ({ context, data }) => {
   const { data: id, error } = await context.supabase.rpc('create_income', {

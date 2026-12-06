@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Spinner } from '@/components/spinner';
 import { useServerFn } from '@tanstack/react-start';
 import { Plus, Trash2 } from 'lucide-react';
+import { activeMembers, personLabel } from '@/lib/household-profiles';
 import { useCasa } from './app-shell';
 import { Button } from './ui/button';
 import { deleteFundEntry, saveFundEntry } from '@/lib/casa.functions';
@@ -32,8 +33,9 @@ export function ApartmentFund() {
     catch (cause) { setListError(cause instanceof Error ? cause.message : 'Não foi possível apagar.'); }
     finally { setDeleting(''); }
   }
-  const name = (id: string) => id === userId ? 'Eu' : (snapshot.profiles.find((p) => p.id === id)?.full_name.split(' ')[0] || 'Membro da casa');
-  const people = snapshot.household_members.map((m) => m.user_id);
+  // History names show "(ex-membro)" for whoever left; only people still in the house can be chosen.
+  const name = (id: string) => personLabel(snapshot, id, userId, true);
+  const people = activeMembers(snapshot, household.id).map((m) => m.user_id);
   const entries = snapshot.apartment_fund_entries;
   const summary = fundSummary(entries, userId, onlyMine);
   const list = [...(onlyMine ? entries.filter((e) => e.owner_user_id === userId) : entries)].sort((a, b) => b.entry_date.localeCompare(a.entry_date));

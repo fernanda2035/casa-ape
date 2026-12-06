@@ -3,6 +3,7 @@ import { Spinner } from '@/components/spinner';
 import { createFileRoute } from '@tanstack/react-router';
 import { Plus, Sparkles, Trash2 } from 'lucide-react';
 import { suggestFromHistory } from '@/lib/category-suggestion';
+import { activeMembers } from '@/lib/household-profiles';
 import { useCasa } from '@/components/app-shell';
 import { Button } from '@/components/ui/button';
 import { createEntry, deleteEntry } from '@/lib/casa.functions';
@@ -88,7 +89,7 @@ function Lancar() {
       <label>{installments > 1 ? 'Valor de cada parcela (R$)' : 'Valor (R$)'}<input inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="0,00" required /></label>
       <label>Descrição<input value={description} onChange={(event) => setDescription(event.target.value)} required maxLength={200} /></label>
       <label>Categoria<input list="categories" value={category} onChange={(event) => setCategory(event.target.value)} required maxLength={80} /><datalist id="categories">{snapshot.categories.filter((item) => item.kind === 'expense').map((item) => <option key={item.id} value={item.name} />)}</datalist>{suggestion && <span role="status" className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><Sparkles className="size-3.5 shrink-0 text-primary" />Sugestão: <strong className="text-foreground">{suggestion}</strong>{suggestion !== category && <button type="button" className="min-h-11 font-medium text-primary underline" onClick={() => setCategory(suggestion)}>Usar</button>}</span>}</label>
-      {scope === 'house' && <label>Responsável<select value={responsible} onChange={(event) => setResponsible(event.target.value)}>{snapshot.household_members.map((member) => <option key={member.user_id} value={member.user_id}>{snapshot.profiles.find((item) => item.id === member.user_id)?.full_name || 'Membro da casa'}</option>)}</select></label>}
+      {scope === 'house' && <label>Responsável<select value={responsible} onChange={(event) => setResponsible(event.target.value)}>{activeMembers(snapshot, household.id).map((member) => <option key={member.user_id} value={member.user_id}>{snapshot.profiles.find((item) => item.id === member.user_id)?.full_name || 'Membro da casa'}</option>)}</select></label>}
       <label>Conta ou cartão<select value={payment} onChange={(event) => setPayment(event.target.value)}><option value="">A confirmar</option>{snapshot.accounts.map((item) => <option key={item.id} value={`account:${item.id}`}>{item.name}</option>)}{snapshot.cards.map((item) => <option key={item.id} value={`card:${item.id}`}>{item.name}</option>)}</select></label>
       <label>Data<input type="date" value={date} onChange={(event) => setDate(event.target.value)} required /></label>
       <label>Escopo<select value={scope} onChange={(event) => setScope(event.target.value === 'house' ? 'house' : 'personal')}><option value="personal">Pessoal</option>{areas.house && <option value="house">Casa</option>}</select></label>

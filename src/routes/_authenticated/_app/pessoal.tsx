@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { Plus, Wallet } from 'lucide-react';
+import { activeMembers, personLabel } from '@/lib/household-profiles';
 import { useCasa } from '@/components/app-shell';
 import { PageHeader } from '@/components/page-header';
 import { EmptyState } from '@/components/empty-state';
@@ -38,7 +39,8 @@ function Pessoal() {
   const [typeFilter, setTypeFilter] = useState<'' | 'parcelado' | 'avista'>('');
   const period = wholeYear ? month.slice(0, 4) : month;
   const [personId, setPersonId] = useState(userId);
-  const people = snapshot.household_members.map((m) => ({ id: m.user_id, name: m.user_id === userId ? 'Eu' : (snapshot.profiles.find((p) => p.id === m.user_id)?.full_name || 'Membro da casa') }));
+  // Only people still in the house: personal rows of ex-members stay in the database, out of this choice.
+  const people = activeMembers(snapshot, household.id).map((m) => ({ id: m.user_id, name: personLabel(snapshot, m.user_id, userId) }));
   // Only the person responsible for the house can look at someone else's personal expenses (as the access rules allow).
   const canChoosePerson = role === 'owner' && people.length > 1;
   const viewing = canChoosePerson && people.some((p) => p.id === personId) ? personId : userId;

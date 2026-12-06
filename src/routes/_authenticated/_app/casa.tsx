@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Spinner } from '@/components/spinner';
 import { createFileRoute } from '@tanstack/react-router';
-import { Save, Copy, Share2, KeyRound } from 'lucide-react';
-import { createInviteCode, setOpeningBalance } from '@/lib/casa.functions';
+import { Save, Copy, Share2, KeyRound, LogOut } from 'lucide-react';
+import { createInviteCode, leaveHousehold, removeMember, setOpeningBalance, transferOwnership } from '@/lib/casa.functions';
 import { useServerFn } from '@tanstack/react-start';
 import { money } from '@/lib/casa-types';
 import { parseMoney } from '@/lib/finance-inputs';
@@ -12,7 +12,8 @@ import { AuthenticatorSettings } from '@/components/authenticator-settings';
 import { BackupSettings } from '@/components/backup-settings';
 import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
-import { HouseholdProfiles } from '@/components/household-profiles';
+import { HouseholdProfiles, type MemberActions } from '@/components/household-profiles';
+import type { HouseholdProfile } from '@/lib/household-profiles';
 import { householdProfiles } from '@/lib/household-profiles';
 import { asPronoun, pronounLabels, pronouns, roleLabel, type Pronoun } from '@/lib/people';
 import { workspaceAreas } from '@/lib/workspace';
@@ -49,7 +50,7 @@ function Casa() {
       <Button disabled={busy}>{busy ? <Spinner /> : <Save />}Salvar perfil</Button>
     </form>
     <Button asChild variant="outline" className="mt-5"><Link to="/projetos">Meus projetos</Link></Button>
-    {areas.house && <HouseholdProfiles profiles={householdProfiles(snapshot, household.id, userId)} houseName={household.name} />}
+    {areas.house && <HouseMembers />}
     {areas.house && role === 'owner' && <InviteCode householdId={household.id} />}
     <OpeningBalance />
     <BackupSettings />
@@ -57,6 +58,47 @@ function Casa() {
     <AuthenticatorSettings />
   </div>;
 }
+/**
+ * People of the house. The person responsible can pass the role on or remove someone; a member can leave.
+ * Every action asks for confirmation. Whoever leaves keeps the history and becomes an ex-member.
+ */
+function HouseMembers() {
+  const { role, userId, household, snapshot, refresh } = useCasa();
+  const remove = useServerFn(removeMember);
+  const leave = useServerFn(leaveHousehold);
+  const transfer = useServerFn(transferOwnership);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState('');
+  const profiles = householdProfiles(snapshot, household.id, userId);
+  async function run(key: string, action: () => Promise<unknown>) {
+    setBusy(key); setError('');
+    try { await action(); await refresh(); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : 'Não foi possível concluir. Tente novamente.'); }
+    finally { setBusy(null); }
+  }
+  const nameOf = (profile: HouseholdProfile) => profile.full_name || 'esta pessoa';
+  const manage: MemberActions | undefined = role === 'owner' ? {
+    busy,
+    onRemove: (profile) => {
+      if (!window.confirm(`Remover ${nameOf(profile)} da casa? Os lançamentos continuam no histórico, com "(ex-membro)", e os planos e receitas recorrentes dessa pessoa terminam neste mês.`)) return;
+      void run(`remove-${profile.id}`, () => remove({ data: { household_id: household.id, user_id: profile.id } }));
+    },
+    onTransfer: (profile) => {
+      if (!window.confirm(`Passar a responsabilidade pela casa para ${nameOf(profile)}? Você continua na casa como membro.`)) return;
+      void run(`transfer-${profile.id}`, () => transfer({ data: { household_id: household.id, user_id: profile.id } }));
+    },
+  } : undefined;
+  function leaveHouse() {
+    if (!window.confirm('Sair da casa? Você perde o acesso aos dados da casa na hora. Seus lançamentos ficam no histórico, e seus planos e receitas recorrentes terminam neste mês. Para voltar, peça um convite novo.')) return;
+    void run('leave', () => leave({ data: { household_id: household.id } }));
+  }
+  return <>
+    <HouseholdProfiles profiles={profiles} houseName={household.name} {...(manage ? { manage } : {})} />
+    {role !== 'owner' && <Button variant="outline" className="mt-4" disabled={busy !== null} onClick={leaveHouse}>{busy === 'leave' ? <Spinner label="Saindo…" /> : <LogOut />}Sair da casa</Button>}
+    {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
+  </>;
+}
+
 function InviteCode({ householdId }: { householdId: string }) {
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);

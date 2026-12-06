@@ -45,7 +45,7 @@ describe('Backup: pessoa:N na versão 2, parceiro:N ainda lido na versão 1', ()
   const twoPeople = () => {
     const s = backupFixture();
     const tx = s.transactions[0]!;
-    s.household_members.push({ household_id: sourceHouse, user_id: partnerUser, role: 'partner' });
+    s.household_members.push({ household_id: sourceHouse, user_id: partnerUser, role: 'partner', left_at: null });
     s.transactions = [{ ...tx, scope: 'house', paid_by_user_id: partnerUser }, ...s.transactions.slice(1)];
     return s;
   };

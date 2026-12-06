@@ -104,7 +104,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const value = useMemo<CasaContextValue | null>(() => {
     const household = data?.households[0];
     if (!data || !household || !userId) return null;
-    const membership = data.household_members.find((member) => member.household_id === household.id && member.user_id === userId);
+    const membership = data.household_members.find((member) => member.household_id === household.id && member.user_id === userId && !member.left_at);
     if (!membership) return null;
     const apartments = householdApartments(data, household.id);
     const apartmentId = pickApartment(apartments, urlApartment, chosenApartment ?? lastApartment(userId));

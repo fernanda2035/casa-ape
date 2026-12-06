@@ -301,14 +301,14 @@ isOneToOne: false
                   ]
                 },"household_members": {
                   Row: {
-                    "household_id": string,"role": string,"user_id": string
+                    "household_id": string,"left_at": string | null,"role": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "household_id": string,"role": string,"user_id": string
+                    "household_id": string,"left_at"?: string | null,"role": string,"user_id": string
                   }
                   Update: {
-                    "household_id"?: string,"role"?: string,"user_id"?: string
+                    "household_id"?: string,"left_at"?: string | null,"role"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -649,7 +649,10 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "_household_revision":
+            "_end_membership":
+{ Args: { "h": string,"person": string }; Returns: undefined
+                           },
+"_household_revision":
 { Args: { "h": string }; Returns: string
                            },
 "accept_invite":
@@ -694,6 +697,9 @@ isOneToOne: false
 "import_household_backup":
 { Args: { "confirmation"?: string,"expected_revision": string,"h": string,"payload": Json }; Returns: Json
                            },
+"is_active_member":
+{ Args: { "h": string,"person": string }; Returns: boolean
+                           },
 "is_household_member":
 { Args: { "h": string,"person": string }; Returns: boolean
                            },
@@ -701,6 +707,9 @@ isOneToOne: false
 { Args: { "h": string }; Returns: boolean
                            },
 "is_owner":
+{ Args: { "h": string }; Returns: boolean
+                           },
+"leave_household":
 { Args: { "h": string }; Returns: boolean
                            },
 "link_recurring_income_entries":
@@ -711,6 +720,9 @@ isOneToOne: false
                            },
 "read_household_backup":
 { Args: { "h": string }; Returns: Json
+                           },
+"remove_member":
+{ Args: { "h": string,"member": string }; Returns: boolean
                            },
 "save_contract":
 { Args: { "apt": string,"contract": Json,"discount": number,"h": string,"items": Json,"saved_today": number }; Returns: Json
@@ -723,6 +735,9 @@ isOneToOne: false
                            },
 "set_entry_due_day":
 { Args: { "due_day": number,"entry_id": string,"whole_series"?: boolean }; Returns: number
+                           },
+"transfer_ownership":
+{ Args: { "h": string,"member": string }; Returns: boolean
                            },
 "validate_backup_json":
 { Args: { "s": Json,"v": Json }; Returns: boolean

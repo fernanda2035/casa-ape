@@ -1,12 +1,11 @@
 import { useState } from 'react';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { ArrowDownLeft, ArrowRight, ArrowUpRight, Plus, ReceiptText, WalletCards } from 'lucide-react';
+import { ArrowDownLeft, ArrowRight, ArrowUpRight, Building2, Plus, ReceiptText, WalletCards } from 'lucide-react';
 import { useCasa } from '@/components/app-shell';
 import { PageHeader } from '@/components/page-header';
 import { EmptyState } from '@/components/empty-state';
 import { Button } from '@/components/ui/button';
 import { formatDate, money, monthLabel, today } from '@/lib/casa-types';
-import { summarizeMonth } from '@/lib/casa-calculations';
 import { generalBalance, upcomingDue } from '@/lib/monthly-ledger';
 import { apartmentPayments } from '@/lib/apartment-calculations';
 import { workspaceAreas } from '@/lib/workspace';
@@ -19,12 +18,14 @@ function Inicio() {
   const { snapshot, userId, profile, household } = useCasa();
   const areas = workspaceAreas(household);
   const [month, setMonth] = useState(today().slice(0,7));
-  const summary = summarizeMonth(snapshot, userId, month);
   const categories = new Map(snapshot.categories.map((category) => [category.id, category]));
   const recent = snapshot.transactions.filter((item) => item.date.startsWith(month)).sort((a,b) => b.date.localeCompare(a.date)).slice(0,6);
   const overall = generalBalance(snapshot, userId, month);
+  // Same numbers as the month row of the shared ledger (monthlyLedger), like Apê and Previsão.
+  const summary = overall.current ?? { income: 0, house: 0, personal: 0, apartment: 0, balance: 0 };
   const apartmentLeft = apartmentPayments(snapshot).filter((item) => item.date.slice(0, 7) > month).reduce((sum, item) => sum + item.amount_cents, 0);
   const upcoming = upcomingDue(snapshot, userId, today());
+  const overdue = upcoming.filter((u) => u.overdue);
   const firstName = profile?.full_name.split(' ')[0] || 'você';
   return <>
     <PageHeader eyebrow={`Olá, ${firstName}`} title={areas.house ? 'O mês de vocês, sem surpresas' : 'Meu mês, sem surpresas'} description={areas.house ? 'Acompanhe o que entrou, o que é da casa e o que é só seu.' : 'Meu orçamento pessoal'} action={<label className="min-w-40">Mês do resumo<input type="month" value={month} onChange={(event) => setMonth(event.target.value)} /></label>} />
@@ -32,11 +33,13 @@ function Inicio() {
       <Metric title="Entradas" value={summary.income} icon={ArrowUpRight} />
       {areas.house && <Metric title="Gastos da casa" value={summary.house} icon={WalletCards} />}
       <Metric title="Meus pessoais" value={summary.personal} icon={ArrowDownLeft} />
-      <Metric title="Saldo do meu resumo" value={summary.balance} icon={ReceiptText} emphasis />
+      {(areas.apartment || summary.apartment > 0) && <Metric title="Apê no mês" value={summary.apartment} icon={Building2} />}
+      <Metric title="Saldo do mês" value={summary.balance} icon={ReceiptText} emphasis />
     </section>
-    <section className="panel mt-6 p-5" aria-label="Próximos 30 dias">
-      <div className="flex flex-wrap items-end justify-between gap-2"><h3 className="panel-title">Próximos 30 dias</h3><p className="text-xs text-muted-foreground">{upcoming.length ? `${upcoming.length} vencimentos · ${money(upcoming.reduce((s, u) => s + u.amount, 0))}` : ''}</p></div>
-      {upcoming.length ? <ol className="mt-3 divide-y">{upcoming.map((u) => <li key={u.key} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 py-3"><span className="w-24 shrink-0 text-sm font-medium tabular-nums">{formatDate(u.date)}</span><span className="min-w-0"><span className="block truncate text-sm">{u.name}</span><span className="text-xs text-muted-foreground">{u.kind}</span></span><span className="shrink-0 text-sm font-semibold">{money(u.amount)}</span></li>)}</ol> : <p className="mt-3 text-sm text-muted-foreground">Nada vence nos próximos 30 dias.</p>}
+    <section className="panel mt-6 p-5" aria-label="Vencidos e próximos 30 dias">
+      <div className="flex flex-wrap items-end justify-between gap-2"><h3 className="panel-title">{overdue.length ? 'Vencidos e próximos 30 dias' : 'Próximos 30 dias'}</h3><p className="text-xs text-muted-foreground">{upcoming.length ? `${upcoming.length} vencimentos · ${money(upcoming.reduce((s, u) => s + u.amount, 0))}` : ''}</p></div>
+      {overdue.length > 0 && <p role="status" className="mt-2 text-sm text-destructive">{overdue.length === 1 ? '1 conta venceu e não foi paga' : `${overdue.length} contas venceram e não foram pagas`}: {money(overdue.reduce((s, u) => s + u.amount, 0))}</p>}
+      {upcoming.length ? <ol className="mt-3 divide-y">{upcoming.map((u) => <li key={u.key} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 py-3"><span className={`w-24 shrink-0 text-sm font-medium tabular-nums ${u.overdue ? 'text-destructive' : ''}`}>{formatDate(u.date)}</span><span className="min-w-0"><span className="block truncate text-sm">{u.name}</span><span className="text-xs text-muted-foreground">{u.overdue ? <span className="font-medium text-destructive">Vencido · </span> : null}{u.kind}</span></span><span className="shrink-0 text-sm font-semibold">{money(u.amount)}</span></li>)}</ol> : <p className="mt-3 text-sm text-muted-foreground">Nada vencido e nada vence nos próximos 30 dias.</p>}
     </section>
     <section className="panel mt-6 p-5" aria-label="Balanço geral">
       <div className="flex flex-wrap items-end justify-between gap-2"><h3 className="panel-title">Balanço geral</h3><p className="text-xs text-muted-foreground">Tudo o que entrou menos tudo o que saiu, somando mês a mês até {monthLabel(`${month}-01`)}</p></div>

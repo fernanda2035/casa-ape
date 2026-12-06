@@ -1,11 +1,12 @@
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
+import { dbError } from '@/lib/db-errors';
 import { workspaceSchema, investmentProjectSchema, investmentEntrySchema } from '@/lib/workspace';
 
 export const createWorkspace = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(workspaceSchema).handler(async ({ context, data }) => {
   const { data: id, error } = await context.supabase.rpc('create_personal_workspace', { space_name: data.name, with_house: data.house, with_apartment: data.apartment, investment_kind: data.investment_kind, ...(data.investment_name ? { investment_name: data.investment_name } : {}) });
-  if (error) throw new Error(error.message);
+  if (error) throw dbError(error, 'Não foi possível criar seu espaço. Tente novamente.', { '23505': 'Esta conta já faz parte de uma casa.' });
   return id;
 });
 export const enableWorkspaceArea = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator(z.object({ household_id: z.string().uuid(), area: z.enum(['house', 'apartment']), name: z.string().trim().min(1).max(100) })).handler(async ({ context, data }) => {

@@ -1,18 +1,28 @@
 import { z } from 'zod';
 
 export const incomeCategories = ['Salário', 'Freela', '13º', 'Férias', 'Presente'] as const;
+/**
+ * Reais typed the Brazilian way, in cents: "1.000" and "1.234,56" use dots for thousands and a comma for cents;
+ * "10.5" (one or two digits after a single dot) is still read as decimals.
+ */
 export function parseMoney(value: string) {
-  const normalized = value.trim().includes(',') ? value.trim().replace(/\./g, '').replace(',', '.') : value.trim();
-  if (!/^\d+(\.\d{1,2})?$/.test(normalized)) throw new Error('Informe um valor válido, com até duas casas decimais.');
-  return Math.round(Number(normalized) * 100);
+  const text = value.trim();
+  let whole: string; let fraction = '';
+  if (/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(text) || /^\d+(,\d{1,2})?$/.test(text)) [whole = '', fraction = ''] = text.replace(/\./g, '').split(',');
+  else if (/^\d+(\.\d{1,2})?$/.test(text)) [whole = '', fraction = ''] = text.split('.');
+  else throw new Error('Informe um valor válido, como 1.234,56, com até duas casas decimais.');
+  const cents = Number(whole) * 100 + Number(fraction.padEnd(2, '0'));
+  if (!Number.isSafeInteger(cents)) throw new Error('Informe um valor válido, como 1.234,56, com até duas casas decimais.');
+  return cents;
 }
+/** Invite: the short code (ABCDE-23456, with or without the hyphen, any case) or an older link token (uuid). */
+export const inviteTokenSchema = z.string().trim().refine(
+  (value) => /^[A-Za-z0-9]{5}-?[A-Za-z0-9]{5}$/.test(value) || z.string().uuid().safeParse(value).success,
+  'Digite o código do convite, como ABCDE-23456.',
+).transform((value) => (value.length === 36 ? value.toLowerCase() : value.replace('-', '').toUpperCase()));
 const cents = z.number().int().min(0).max(1_000_000_000_000);
 /** Name of one apartment plan (same limit as the database). */
 export const apartmentNameSchema = z.string().trim().min(1, 'Dê um nome ao planejamento.').max(80, 'Use até 80 caracteres.');
-export const apartmentSchema = z.object({
-  household_id: z.string().uuid(), apartment_id: z.string().uuid(), total_price_cents: cents, discount_cents: cents,
-  saved_today_cents: cents, keys_date: z.string().date().nullable(),
-}).refine((data) => data.discount_cents <= data.total_price_cents, { message: 'O desconto não pode superar o valor do apartamento.' });
 export const commitmentSchema = z.object({
   id: z.string().uuid(), household_id: z.string().uuid(), apartment_id: z.string().uuid(), name: z.string().trim().min(1).max(160),
   amount_cents: cents, original_date: z.string().date(),

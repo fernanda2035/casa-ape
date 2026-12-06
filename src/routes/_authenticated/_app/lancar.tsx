@@ -13,6 +13,7 @@ import { ArrowDownLeft, ArrowUpRight } from 'lucide-react';
 import { PaymentHistory, TransactionAdvance, TransactionEdit } from '@/components/financial-actions';
 import { transactionRemaining } from '@/lib/payment-calculations';
 import { workspaceAreas } from '@/lib/workspace';
+import { parseMoney } from '@/lib/finance-inputs';
 
 export const Route = createFileRoute('/_authenticated/_app/lancar')({
   head: () => ({ meta: [{ title: 'Receitas e despesas | Casa & Apê' }, { name: 'description', content: 'Registre receitas de salário, freela, 13º, férias e presentes, além de despesas e parcelas.' }, { property: 'og:title', content: 'Receitas e despesas | Casa & Apê' }, { property: 'og:description', content: 'Entradas e gastos dentro do orçamento da casa.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' }] }),
@@ -60,7 +61,7 @@ function Lancar() {
     event.preventDefault(); setBusy(true); setError(''); setMessage('');
     try {
       await createEntry({ data: {
-        id: crypto.randomUUID(), description, category, amount_cents: Math.round(Number(amount.replace(',', '.')) * 100), date,
+        id: crypto.randomUUID(), description, category, amount_cents: parseMoney(amount), date,
         scope, nature: installments > 1 ? 'installment' : nature, paid_by_user_id: scope === 'personal' ? userId : responsible,
         account_id: payment.startsWith('account:') ? payment.slice(8) : null,
         card_id: payment.startsWith('card:') ? payment.slice(5) : null, installments,

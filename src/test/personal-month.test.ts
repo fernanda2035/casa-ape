@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { personalMonth } from '@/lib/casa-calculations';
 import type { Row, Snapshot } from '@/lib/casa-types';
 
-const t = (v: Partial<Row<'transactions'>>): Row<'transactions'> => ({ id: crypto.randomUUID(), household_id: 'h', date: '2025-12-05', description: 'x', amount_cents: 1000, category_id: 'lazer', paid_by_user_id: 'eu', account_id: null, card_id: null, scope: 'personal', nature: 'variable', installment_no: 1, installment_total: 1, plan_id: null, created_by: 'eu', ...v });
+const t = (v: Partial<Row<'transactions'>>): Row<'transactions'> => ({ id: crypto.randomUUID(), household_id: 'h', date: '2025-12-05', description: 'x', amount_cents: 1000, category_id: 'lazer', paid_by_user_id: 'eu', account_id: null, card_id: null, scope: 'personal', nature: 'variable', installment_no: 1, installment_total: 1, plan_id: null, recurring_income_id: null, created_by: 'eu', ...v });
 const snap = (transactions: Row<'transactions'>[]) => ({ transactions, financial_payments: [], categories: [
   { id: 'lazer', household_id: 'h', name: 'Lazer', kind: 'expense', monthly_cap_cents: null, created_by: 'eu' },
   { id: 'salario', household_id: 'h', name: 'Salário', kind: 'income', monthly_cap_cents: null, created_by: 'eu' },

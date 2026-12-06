@@ -4,12 +4,12 @@ import { addMonths } from './casa-calculations';
 export type Contract = {
   price: number; down_total: number; down_now: number; down_now_date: string; down_rest_qty: number; down_rest_start: string;
   m1_value: number; m1_qty: number; m1_start: string; m2_value: number; m2_qty: number; m2_start: string;
-  intermediates: { value: number; date: string }[];
+  intermediates: { id?: string; value: number; date: string }[];
   subsidy: number; fgts_balance: number; use_fgts: boolean;
   financed: number; annual_rate: number; term_months: number; caixa_first: number; caixa_signing: string;
   works_start: string; works_end: string; keys: string; admin_fee: number; insurance: number; correction_rate: number;
   fees_total: number; fees_installment: number; fees_qty: number; fees_start: string;
-  extras: { name: string; amount: number; date: string }[];
+  extras: { id?: string; name: string; amount: number; date: string }[];
   proposal_income: number; monthly_income: number; condo: number; iptu: number;
 };
 
@@ -26,11 +26,39 @@ export const emptyContract: Contract = {
   proposal_income: 0, monthly_income: 0, condo: 0, iptu: 0,
 };
 
-/** The saved contract, with any missing field taken from emptyContract; null when none was saved. */
+/**
+ * The saved contract, with any missing field taken from emptyContract; null when none was saved.
+ * Intermediates and extras saved before they had an id get the key they were saved under (int1, extra1…),
+ * so they stay attached to the same schedule item.
+ */
 export function readContract(assumptions: unknown): Contract | null {
   if (!assumptions || typeof assumptions !== 'object' || Array.isArray(assumptions)) return null;
   const value = (assumptions as Record<string, unknown>)['contract'];
-  return value && typeof value === 'object' ? { ...emptyContract, ...(value as Partial<Contract>) } : null;
+  if (!value || typeof value !== 'object') return null;
+  return withItemIds({ ...emptyContract, ...(value as Partial<Contract>) });
+}
+
+type WithId<T> = T & { id: string };
+export type ContractWithIds = Omit<Contract, 'intermediates' | 'extras'> & { intermediates: WithId<Contract['intermediates'][number]>[]; extras: WithId<Contract['extras'][number]>[] };
+/** Every intermediate and extra with an id; one without gets the key it had by position (int1, extra1…). */
+export function withItemIds(c: Contract): ContractWithIds {
+  return {
+    ...c,
+    intermediates: (Array.isArray(c.intermediates) ? c.intermediates : []).map((item, i) => ({ ...item, id: item.id ?? `int${i + 1}` })),
+    extras: (Array.isArray(c.extras) ? c.extras : []).map((item, i) => ({ ...item, id: item.id ?? `extra${i + 1}` })),
+  };
+}
+
+/** Ids of intermediates and extras: random uuids, or the int1/extra1 keys of contracts saved before ids existed. */
+export const contractItemId = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|int[1-9][0-9]*|extra[1-9][0-9]*)$/;
+export const newContractItemId = () => crypto.randomUUID();
+
+/** Rest of the down payment split in `qty` installments: whole cents each, and the leftover cents on the last one. */
+export function downRestInstallments(c: Pick<Contract, 'down_total' | 'down_now' | 'down_rest_qty'>) {
+  const rest = c.down_total - c.down_now;
+  if (rest <= 0 || c.down_rest_qty <= 0) return { each: 0, last: 0 };
+  const each = Math.floor(rest / c.down_rest_qty);
+  return { each, last: rest - each * (c.down_rest_qty - 1) };
 }
 
 /** True for a filled-in YYYY-MM-DD date; empty dates of an unfinished contract are skipped by the calculations. */
@@ -54,13 +82,18 @@ export type ScheduleItem =
 export function contractSchedule(c: Contract): ScheduleItem[] {
   const items: ScheduleItem[] = [];
   if (c.down_now > 0 && isDate(c.down_now_date)) items.push({ key: 'down_now', table: 'commitment', name: 'Entrada à vista', kind: 'entrada', date: c.down_now_date, amount_cents: c.down_now, counts_in_goal: true });
-  const rest = c.down_total - c.down_now;
-  if (rest > 0 && c.down_rest_qty > 0 && isDate(c.down_rest_start)) items.push({ key: 'down_rest', table: 'series', name: 'Restante da entrada', kind: 'entrada', start: month(c.down_rest_start), monthly_cents: Math.round(rest / c.down_rest_qty), qty: c.down_rest_qty, corrected: false, counts_in_goal: true });
+  const rest = downRestInstallments(c);
+  if (rest.last > 0 && isDate(c.down_rest_start)) {
+    // The leftover cents go on the last installment: equal installments plus one closing payment when they differ.
+    const equal = rest.last === rest.each ? c.down_rest_qty : c.down_rest_qty - 1;
+    if (equal > 0 && rest.each > 0) items.push({ key: 'down_rest', table: 'series', name: 'Restante da entrada', kind: 'entrada', start: month(c.down_rest_start), monthly_cents: rest.each, qty: equal, corrected: false, counts_in_goal: true });
+    if (equal < c.down_rest_qty) items.push({ key: 'down_rest_last', table: 'commitment', name: `Restante da entrada · ${c.down_rest_qty}/${c.down_rest_qty}`, kind: 'entrada', date: addMonths(month(c.down_rest_start), c.down_rest_qty - 1), amount_cents: rest.last, counts_in_goal: true });
+  }
   if (c.m1_value > 0 && c.m1_qty > 0 && isDate(c.m1_start)) items.push({ key: 'm1', table: 'series', name: 'Mensais 01 (obra)', kind: 'mensal', start: month(c.m1_start), monthly_cents: c.m1_value, qty: c.m1_qty, corrected: true, counts_in_goal: true });
   if (c.m2_value > 0 && c.m2_qty > 0 && isDate(c.m2_start)) items.push({ key: 'm2', table: 'series', name: 'Mensais 02 (pós-chaves)', kind: 'post_key', start: month(c.m2_start), monthly_cents: c.m2_value, qty: c.m2_qty, corrected: true, counts_in_goal: false });
-  intermediatesAfterFgts(c).forEach((item, i) => { if (item.due > 0 && isDate(item.date)) items.push({ key: `int${i + 1}`, table: 'commitment', name: `Intermediária ${i + 1}`, kind: 'intermediaria', date: item.date, amount_cents: corrected(c, item.due, item.date), counts_in_goal: true }); });
+  intermediatesAfterFgts(c).forEach((item, i) => { if (item.due > 0 && isDate(item.date)) items.push({ key: item.id ?? `int${i + 1}`, table: 'commitment', name: `Intermediária ${i + 1}`, kind: 'intermediaria', date: item.date, amount_cents: corrected(c, item.due, item.date), counts_in_goal: true }); });
   if (c.fees_installment > 0 && c.fees_qty > 0 && isDate(c.fees_start)) items.push({ key: 'fees', table: 'series', name: 'Custas da documentação', kind: 'custas', start: month(c.fees_start), monthly_cents: c.fees_installment, qty: c.fees_qty, corrected: false, counts_in_goal: true });
-  c.extras.forEach((item, i) => { if (item.amount > 0 && isDate(item.date)) items.push({ key: `extra${i + 1}`, table: 'commitment', name: item.name, kind: 'avaliacao', date: item.date, amount_cents: item.amount, counts_in_goal: true }); });
+  c.extras.forEach((item, i) => { if (item.amount > 0 && isDate(item.date)) items.push({ key: item.id ?? `extra${i + 1}`, table: 'commitment', name: item.name, kind: 'avaliacao', date: item.date, amount_cents: item.amount, counts_in_goal: true }); });
   return items;
 }
 
@@ -84,10 +117,12 @@ export function contractFlow(c: Contract, progress: Record<string, number> = {})
   const keys = month(c.keys);
   const last = [addMonths(keys, 24), '2031-12-01'].sort().at(-1) ?? '2031-12-01';
   const ints = intermediatesAfterFgts(c);
+  const rest = downRestInstallments(c);
   const rows: FlowRow[] = [];
   for (let m = first; m <= last; m = addMonths(m, 1)) {
     const inSeries = (start: string, qty: number) => { const i = monthsBetween(month(start), m); return i >= 0 && i < qty; };
-    const down = (month(c.down_now_date) === m ? c.down_now : 0) + (inSeries(c.down_rest_start, c.down_rest_qty) ? Math.round((c.down_total - c.down_now) / Math.max(1, c.down_rest_qty)) : 0);
+    const restIndex = isDate(c.down_rest_start) ? monthsBetween(month(c.down_rest_start), m) : -1;
+    const down = (month(c.down_now_date) === m ? c.down_now : 0) + (restIndex >= 0 && restIndex < c.down_rest_qty ? (restIndex === c.down_rest_qty - 1 ? rest.last : rest.each) : 0);
     const builder = (inSeries(c.m1_start, c.m1_qty) ? corrected(c, c.m1_value, m) : 0) + (inSeries(c.m2_start, c.m2_qty) ? corrected(c, c.m2_value, m) : 0);
     const intermediate = ints.filter((item) => month(item.date) === m).reduce((sum, item) => sum + corrected(c, item.due, item.date), 0);
     const fees = inSeries(c.fees_start, c.fees_qty) ? c.fees_installment : 0;

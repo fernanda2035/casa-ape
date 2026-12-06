@@ -37,11 +37,21 @@ const contract = object({
   fees_total: money, fees_installment: money, fees_qty: integer(0, 240), fees_start: date,
   extras: list(object({ name: text(160), amount: money, date }), 20), proposal_income: money, monthly_income: money, condo: money, iptu: money,
 });
-export const assumptionSpec = object({
-  contract: optional(contract), contract_ids: optional({ type: 'object', values: localId }),
+const assumptionFields = (c: FieldSpec) => object({
+  contract: optional(c), contract_ids: optional({ type: 'object', values: localId }),
   total_price_cents: optional(money), discount_cents: optional(money), keys_date: optional(date),
   annual_correction_rate: optional(rate), correction_base_month: optional(month),
 });
+/** Version 1 contracts: intermediates and extras without ids. */
+const assumptionSpecV1 = assumptionFields(contract);
+/** Version 2: intermediates and extras may carry their stable id (a random uuid, or int1/extra1 from older saves). */
+const contractItemId: FieldSpec = { type: 'string', pattern: '^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|int[1-9][0-9]*|extra[1-9][0-9]*)$', max: 40, optional: true };
+const contractV2 = object({
+  ...contract.fields,
+  intermediates: list(object({ id: contractItemId, value: money, date }), 12),
+  extras: list(object({ id: contractItemId, name: text(160), amount: money, date }), 20),
+});
+export const assumptionSpec = assumptionFields(contractV2);
 const rowSpecsV1: Record<Exclude<BackupTable, 'apartments'>, FieldSpec> = {
   households: object({ name: text(100), opening_balance_cents: integer(-1_000_000_000_000), home_list_saved_cents: money }),
   categories: object({ ...identity, name: text(80), kind: choice('income', 'expense'), monthly_cap_cents: nullable(money) }),
@@ -53,7 +63,7 @@ const rowSpecsV1: Record<Exclude<BackupTable, 'apartments'>, FieldSpec> = {
   card_purchases: object({ ...identity, description: text(200), card_id: nullable(localId), category_id: localId, total_cents: positive, installments: integer(1, 600), first_month: month, scope }),
   card_payment_plan: object({ ...identity, month, amount_cents: money, scope }),
   card_monthly_payments: object({ ...identity, card_id: localId, month, amount_cents: money, scope }),
-  property_plan: object({ created_by: person, manual_variable_cents: money, saved_today_cents: money, count_other_cards: bool, count_card_payments: bool, scenario: choice('original', 'adiado'), plan_start_month: nullable(month), assumptions: assumptionSpec }),
+  property_plan: object({ created_by: person, manual_variable_cents: money, saved_today_cents: money, count_other_cards: bool, count_card_payments: bool, scenario: choice('original', 'adiado'), plan_start_month: nullable(month), assumptions: assumptionSpecV1 }),
   property_commitments: object({ ...identity, name: text(160), amount_cents: money, original_date: date, scenario_date: nullable(date), paid: bool, kind: choice('sinal', 'entrada', 'avaliacao', 'custas', 'mensal', 'intermediaria', 'assinatura_caixa', 'chaves'), counts_in_goal: bool }),
   property_series: object({ ...identity, name: text(160), monthly_cents: money, qty: integer(1, 600), start_original: month, start_scenario: nullable(month), corrected: bool, kind: text(80), counts_in_goal: bool, paid: bool }),
   property_series_payments: object({ created_by: person, series_id: localId, month, paid: bool }),
@@ -65,6 +75,7 @@ const rowSpecsV1: Record<Exclude<BackupTable, 'apartments'>, FieldSpec> = {
 const scoped = (t: string) => (apartmentScopedTables as readonly string[]).includes(t);
 export const rowSpecs: Record<BackupTable, FieldSpec> = {
   ...Object.fromEntries(backupTablesV1.map(t => [t, scoped(t) ? object({ ...rowSpecsV1[t].fields, apartment_id: localId }) : rowSpecsV1[t]])) as Record<Exclude<BackupTable, 'apartments'>, FieldSpec>,
+  property_plan: object({ ...rowSpecsV1.property_plan.fields, assumptions: assumptionSpec, apartment_id: localId }),
   apartments: object({ ...identity, name: text(80) }),
 };
 const header = (version: number) => ({ app: { type: 'string', enum: ['casa-ape'] } as FieldSpec, schema_version: { type: 'number', enum: [version] } as FieldSpec, exported_at: { type: 'string', format: 'datetime' } as FieldSpec });

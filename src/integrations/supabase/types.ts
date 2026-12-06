@@ -563,14 +563,14 @@ isOneToOne: false
                   ]
                 },"transactions": {
                   Row: {
-                    "account_id": string | null,"amount_cents": number,"card_id": string | null,"category_id": string,"created_by": string,"date": string,"description": string,"household_id": string,"id": string,"installment_no": number,"installment_total": number,"nature": string,"paid_by_user_id": string,"plan_id": string | null,"scope": string
+                    "account_id": string | null,"amount_cents": number,"card_id": string | null,"category_id": string,"created_by": string,"date": string,"description": string,"household_id": string,"id": string,"installment_no": number,"installment_total": number,"nature": string,"paid_by_user_id": string,"plan_id": string | null,"recurring_income_id": string | null,"scope": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "account_id"?: string | null,"amount_cents": number,"card_id"?: string | null,"category_id": string,"created_by"?: string,"date": string,"description": string,"household_id": string,"id"?: string,"installment_no"?: number,"installment_total"?: number,"nature"?: string,"paid_by_user_id"?: string,"plan_id"?: string | null,"scope"?: string
+                    "account_id"?: string | null,"amount_cents": number,"card_id"?: string | null,"category_id": string,"created_by"?: string,"date": string,"description": string,"household_id": string,"id"?: string,"installment_no"?: number,"installment_total"?: number,"nature"?: string,"paid_by_user_id"?: string,"plan_id"?: string | null,"recurring_income_id"?: string | null,"scope"?: string
                   }
                   Update: {
-                    "account_id"?: string | null,"amount_cents"?: number,"card_id"?: string | null,"category_id"?: string,"created_by"?: string,"date"?: string,"description"?: string,"household_id"?: string,"id"?: string,"installment_no"?: number,"installment_total"?: number,"nature"?: string,"paid_by_user_id"?: string,"plan_id"?: string | null,"scope"?: string
+                    "account_id"?: string | null,"amount_cents"?: number,"card_id"?: string | null,"category_id"?: string,"created_by"?: string,"date"?: string,"description"?: string,"household_id"?: string,"id"?: string,"installment_no"?: number,"installment_total"?: number,"nature"?: string,"paid_by_user_id"?: string,"plan_id"?: string | null,"recurring_income_id"?: string | null,"scope"?: string
                   }
                   Relationships: [
                     {
@@ -608,6 +608,12 @@ isOneToOne: false
       columns: ["household_id","plan_id"]
 isOneToOne: false
       referencedRelation: "plans"
+      referencedColumns: ["household_id","id"]
+    },{
+      foreignKeyName: "transactions_recurring_income_fkey"
+      columns: ["household_id","recurring_income_id"]
+isOneToOne: false
+      referencedRelation: "recurring_incomes"
       referencedColumns: ["household_id","id"]
     }
                   ]
@@ -661,6 +667,9 @@ isOneToOne: false
 "create_household":
 { Args: { "house_name": string }; Returns: string
                            },
+"create_income":
+{ Args: { "amount": number,"category_name": string,"entry_date": string,"entry_description": string,"entry_id": string,"entry_scope": string,"h": string,"make_recurring"?: boolean,"recurring_end"?: string }; Returns: string
+                           },
 "create_invite":
 { Args: { "h": string,"recipient": string }; Returns: string
                            },
@@ -691,17 +700,26 @@ isOneToOne: false
 "is_owner":
 { Args: { "h": string }; Returns: boolean
                            },
+"link_recurring_income_entries":
+{ Args: { "h": string }; Returns: number
+                           },
 "month_with_day":
 { Args: { "d": number,"m": string }; Returns: string
                            },
 "read_household_backup":
 { Args: { "h": string }; Returns: Json
                            },
+"save_contract":
+{ Args: { "apt": string,"contract": Json,"discount": number,"h": string,"items": Json,"saved_today": number }; Returns: Json
+                           },
 "scope_person_ok":
 { Args: { "creator": string,"h": string,"person": string,"row_scope": string }; Returns: boolean
                            },
 "session_assurance_ok":
 { Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"set_entry_due_day":
+{ Args: { "due_day": number,"entry_id": string,"whole_series"?: boolean }; Returns: number
                            },
 "validate_backup_json":
 { Args: { "s": Json,"v": Json }; Returns: boolean

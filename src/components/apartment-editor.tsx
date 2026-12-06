@@ -8,7 +8,7 @@ import { saveContract } from '@/lib/casa.functions';
 import { parseMoney } from '@/lib/finance-inputs';
 import { money, monthLabel } from '@/lib/casa-types';
 import { monthlyLedger } from '@/lib/monthly-ledger';
-import { contractSummary, emptyContract, readContract, type Contract } from '@/lib/apartment-contract';
+import { contractSummary, emptyContract, newContractItemId, readContract, withItemIds, type Contract } from '@/lib/apartment-contract';
 
 type Kind = 'money' | 'int' | 'date' | 'pct';
 type Field = { key: keyof Contract; label: string; kind: Kind; hint?: string };
@@ -67,8 +67,8 @@ export function ApartmentEditor({ view, extraCards }: { view: 'details' | 'form'
   const [initialValues] = useState(() => toForm(base, !stored));
   const [values, setValues] = useState(initialValues);
   const [useFgts, setUseFgts] = useState(base.use_fgts);
-  const [ints, setInts] = useState(() => base.intermediates.map((item) => ({ value: showMoney(item.value), date: item.date })));
-  const [extras, setExtras] = useState(() => base.extras.map((item) => ({ name: item.name, amount: showMoney(item.amount), date: item.date })));
+  const [ints, setInts] = useState(() => base.intermediates.map((item) => ({ id: item.id ?? newContractItemId(), value: showMoney(item.value), date: item.date })));
+  const [extras, setExtras] = useState(() => base.extras.map((item) => ({ id: item.id ?? newContractItemId(), name: item.name, amount: showMoney(item.amount), date: item.date })));
   const [saved, setSaved] = useState(showMoney(plan?.saved_today_cents ?? 0));
   const [discount, setDiscount] = useState(showMoney(discountStored));
   const [busy, setBusy] = useState(false);
@@ -87,8 +87,8 @@ export function ApartmentEditor({ view, extraCards }: { view: 'details' | 'form'
       else if (field.kind === 'int') { const n = Number(v.trim() || '0'); if (!Number.isInteger(n) || n < 0) throw new Error('Quantidades precisam ser números inteiros.'); c[field.key] = n; }
       else { if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) throw new Error('Preencha todas as datas.'); c[field.key] = v; }
     }
-    c['intermediates'] = ints.map((item) => ({ value: parseMoney(item.value), date: item.date }));
-    c['extras'] = extras.map((item) => ({ name: item.name.trim() || 'Outro custo', amount: parseMoney(item.amount), date: item.date }));
+    c['intermediates'] = ints.map((item) => ({ id: item.id, value: parseMoney(item.value), date: item.date }));
+    c['extras'] = extras.map((item) => ({ id: item.id, name: item.name.trim() || 'Outro custo', amount: parseMoney(item.amount), date: item.date }));
     return c as Contract;
   }
   let preview: Contract = base; let previewError = '';
@@ -103,7 +103,7 @@ export function ApartmentEditor({ view, extraCards }: { view: 'details' | 'form'
     event.preventDefault(); setBusy(true); setError(''); setMessage('');
     try {
       if (!apartment) throw new Error('Escolha um planejamento do apê.');
-      await save({ data: { household_id: household.id, apartment_id: apartment.id, contract: build(), saved_today_cents: parseMoney(saved), discount_cents: parseMoney(discount) } });
+      await save({ data: { household_id: household.id, apartment_id: apartment.id, contract: withItemIds(build()), saved_today_cents: parseMoney(saved), discount_cents: parseMoney(discount) } });
       await refresh(); setMessage('Contrato salvo. As parcelas do apê foram atualizadas.');
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'Não foi possível salvar.'); }
     finally { setBusy(false); }
@@ -128,7 +128,7 @@ export function ApartmentEditor({ view, extraCards }: { view: 'details' | 'form'
       {card('Pior mês ÷ renda da proposta', summary.worstRatio ? pct(summary.worstRatio.ratio) : '—', summary.monthsOverLimit ? `${summary.monthsOverLimit} meses acima de 50% · passa ${money(summary.overLimitCents)}` : 'Dentro do limite de 50%', summary.monthsOverLimit ? 'bad' : 'ok')}
       {card('Pro soluto', pct(summary.proSoluto), `Pós-chaves ${pct(summary.proSolutoAfterKeys)} · limite 20% (22% com diretor)`, summary.proSoluto > 0.2 ? 'bad' : 'ok')}
     </div>
-    <p className={`mt-3 text-sm ${summary.closingGap === 0 ? 'text-success' : 'text-destructive'}`}>{summary.closingGap === 0 ? 'O plano fecha no valor do imóvel.' : `O plano não fecha: ${summary.closingGap > 0 ? 'sobram' : 'faltam'} ${money(Math.abs(summary.closingGap))} (entrada + mensais + intermediárias + subsídio + financiamento).`} {ledger.negativeMonths ? `${ledger.negativeMonths} de ${ledger.rows.length} meses no negativo até dez/2029 (mesma conta do Início e da Previsão).` : ''}</p>
+    <p className={`mt-3 text-sm ${summary.closingGap === 0 ? 'text-success' : 'text-destructive'}`}>{summary.closingGap === 0 ? 'O plano fecha no valor do imóvel.' : `O plano não fecha: ${summary.closingGap > 0 ? 'sobram' : 'faltam'} ${money(Math.abs(summary.closingGap))} (entrada + mensais + intermediárias + subsídio + financiamento).`} {ledger.negativeMonths ? `${ledger.negativeMonths} de ${ledger.rows.length} meses no negativo até ${monthLabel(`${ledger.end}-01`)} (mesma conta do Início e da Previsão).` : ''}</p>
 
     <details className="mt-4"><summary className="cursor-pointer text-sm font-medium">Ver fluxo mês a mês</summary>
       <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[900px] text-sm"><thead><tr className="text-left text-xs text-muted-foreground">{['Mês', 'Fase', 'Entrada', 'Construtora', 'Intermediárias', 'Custas e docs', 'Evolução obra', 'Caixa', 'Cond. + IPTU', 'Total', '% renda', 'Sobra'].map((h) => <th key={h} className="px-2 py-1 font-medium">{h}</th>)}</tr></thead>
@@ -138,7 +138,7 @@ export function ApartmentEditor({ view, extraCards }: { view: 'details' | 'form'
     </div>
   </details>;
   return <section className="mt-6">
-    {showClosing && <p className={`mt-3 text-sm ${summary.closingGap === 0 ? 'text-success' : 'text-destructive'}`}>{summary.closingGap === 0 ? 'O plano fecha no valor do imóvel.' : `O plano não fecha: ${summary.closingGap > 0 ? 'sobram' : 'faltam'} ${money(Math.abs(summary.closingGap))} (entrada + mensais + intermediárias + subsídio + financiamento).`} {ledger.negativeMonths ? `${ledger.negativeMonths} de ${ledger.rows.length} meses no negativo até dez/2029 (mesma conta do Início e da Previsão).` : ''}</p>}
+    {showClosing && <p className={`mt-3 text-sm ${summary.closingGap === 0 ? 'text-success' : 'text-destructive'}`}>{summary.closingGap === 0 ? 'O plano fecha no valor do imóvel.' : `O plano não fecha: ${summary.closingGap > 0 ? 'sobram' : 'faltam'} ${money(Math.abs(summary.closingGap))} (entrada + mensais + intermediárias + subsídio + financiamento).`} {ledger.negativeMonths ? `${ledger.negativeMonths} de ${ledger.rows.length} meses no negativo até ${monthLabel(`${ledger.end}-01`)} (mesma conta do Início e da Previsão).` : ''}</p>}
     <form onSubmit={submit} className="mt-7">
       <div className="mb-4"><h2 className="text-lg font-semibold">Contrato do apartamento</h2><p className="text-sm text-muted-foreground">{owner ? 'Se o contrato mudar, altere aqui e salve: as parcelas do apê são refeitas, mantendo as que já têm pagamento.' : 'Só a dona da casa pode alterar o contrato.'}</p></div>
       <fieldset disabled={!owner} className="space-y-6">
@@ -146,10 +146,10 @@ export function ApartmentEditor({ view, extraCards }: { view: 'details' | 'form'
           {group.fields.map((field) => <label key={field.key}>{field.label}{field.kind === 'money' ? ' (R$)' : ''}<input type={field.kind === 'date' ? 'date' : 'text'} inputMode={field.kind === 'date' ? undefined : 'decimal'} value={values[field.key] ?? ''} placeholder={field.kind === 'money' ? '0,00' : field.kind === 'date' ? undefined : '0'} onChange={(event) => setValues({ ...values, [field.key]: event.target.value })} required={field.kind === 'date'} />{field.hint && <span className="mt-1 block text-xs text-muted-foreground">{field.hint}</span>}</label>)}
           {group.title === 'Valor e entrada' && <label className="flex items-center gap-2 self-end"><input type="checkbox" className="size-4" checked={useFgts} onChange={(event) => setUseFgts(event.target.checked)} />Usar FGTS nas intermediárias</label>}
         </div></div>)}
-        <div><h3 className="mb-3 text-sm font-semibold">Intermediárias</h3><div className="space-y-3">{ints.map((item, i) => <div key={i} className="grid grid-cols-2 items-end gap-3 rounded-lg border p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:border-0 sm:p-0"><label className="min-w-0">Intermediária {i + 1} (R$)<input inputMode="decimal" value={item.value} onChange={(event) => setInts(ints.map((x, j) => j === i ? { ...x, value: event.target.value } : x))} required /></label><label className="min-w-0">Data<input type="date" className="w-full min-w-0" value={item.date} onChange={(event) => setInts(ints.map((x, j) => j === i ? { ...x, date: event.target.value } : x))} required /></label><Button type="button" variant="ghost" size="icon" className="col-span-2 justify-self-end sm:col-span-1" aria-label={`Remover intermediária ${i + 1}`} onClick={() => setInts(ints.filter((_, j) => j !== i))}><Trash2 /></Button></div>)}
-          <Button type="button" variant="outline" size="sm" onClick={() => setInts([...ints, { value: '0,00', date: preview.keys }])}><Plus />Adicionar intermediária</Button></div></div>
-        <div><h3 className="mb-3 text-sm font-semibold">Outros custos pagos à parte</h3><div className="space-y-3">{extras.map((item, i) => <div key={i} className="grid grid-cols-2 items-end gap-3 rounded-lg border p-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:border-0 sm:p-0"><label className="col-span-2 min-w-0 sm:col-span-1">Nome<input value={item.name} onChange={(event) => setExtras(extras.map((x, j) => j === i ? { ...x, name: event.target.value } : x))} required /></label><label className="min-w-0">Valor (R$)<input inputMode="decimal" value={item.amount} onChange={(event) => setExtras(extras.map((x, j) => j === i ? { ...x, amount: event.target.value } : x))} required /></label><label className="min-w-0">Data<input type="date" className="w-full min-w-0" value={item.date} onChange={(event) => setExtras(extras.map((x, j) => j === i ? { ...x, date: event.target.value } : x))} required /></label><Button type="button" variant="ghost" size="icon" className="col-span-2 justify-self-end sm:col-span-1" aria-label={`Remover ${item.name}`} onClick={() => setExtras(extras.filter((_, j) => j !== i))}><Trash2 /></Button></div>)}
-          <Button type="button" variant="outline" size="sm" onClick={() => setExtras([...extras, { name: '', amount: '0,00', date: preview.keys }])}><Plus />Adicionar custo</Button></div></div>
+        <div><h3 className="mb-3 text-sm font-semibold">Intermediárias</h3><div className="space-y-3">{ints.map((item, i) => <div key={item.id} className="grid grid-cols-2 items-end gap-3 rounded-lg border p-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:border-0 sm:p-0"><label className="min-w-0">Intermediária {i + 1} (R$)<input inputMode="decimal" value={item.value} onChange={(event) => setInts(ints.map((x, j) => j === i ? { ...x, value: event.target.value } : x))} required /></label><label className="min-w-0">Data<input type="date" className="w-full min-w-0" value={item.date} onChange={(event) => setInts(ints.map((x, j) => j === i ? { ...x, date: event.target.value } : x))} required /></label><Button type="button" variant="ghost" size="icon" className="col-span-2 justify-self-end sm:col-span-1" aria-label={`Remover intermediária ${i + 1}`} onClick={() => setInts(ints.filter((_, j) => j !== i))}><Trash2 /></Button></div>)}
+          <Button type="button" variant="outline" size="sm" onClick={() => setInts([...ints, { id: newContractItemId(), value: '0,00', date: preview.keys }])}><Plus />Adicionar intermediária</Button></div></div>
+        <div><h3 className="mb-3 text-sm font-semibold">Outros custos pagos à parte</h3><div className="space-y-3">{extras.map((item, i) => <div key={item.id} className="grid grid-cols-2 items-end gap-3 rounded-lg border p-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:border-0 sm:p-0"><label className="col-span-2 min-w-0 sm:col-span-1">Nome<input value={item.name} onChange={(event) => setExtras(extras.map((x, j) => j === i ? { ...x, name: event.target.value } : x))} required /></label><label className="min-w-0">Valor (R$)<input inputMode="decimal" value={item.amount} onChange={(event) => setExtras(extras.map((x, j) => j === i ? { ...x, amount: event.target.value } : x))} required /></label><label className="min-w-0">Data<input type="date" className="w-full min-w-0" value={item.date} onChange={(event) => setExtras(extras.map((x, j) => j === i ? { ...x, date: event.target.value } : x))} required /></label><Button type="button" variant="ghost" size="icon" className="col-span-2 justify-self-end sm:col-span-1" aria-label={`Remover ${item.name}`} onClick={() => setExtras(extras.filter((_, j) => j !== i))}><Trash2 /></Button></div>)}
+          <Button type="button" variant="outline" size="sm" onClick={() => setExtras([...extras, { id: newContractItemId(), name: '', amount: '0,00', date: preview.keys }])}><Plus />Adicionar custo</Button></div></div>
         <div><h3 className="mb-3 text-sm font-semibold">Meta</h3><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><label>Guardado hoje (R$)<input inputMode="decimal" value={saved} onChange={(event) => setSaved(event.target.value)} required /></label><label>Descontos negociados (R$)<input inputMode="decimal" value={discount} onChange={(event) => setDiscount(event.target.value)} required /></label></div></div>
       </fieldset>
       {owner && <div className="mt-5">{(error || previewError) && <p role="alert" className="mb-3 text-sm text-destructive">{error || previewError}</p>}{message && <p role="status" className="mb-3 text-sm text-success">{message}</p>}<Button disabled={busy}>{busy ? <LoaderCircle className="animate-spin" /> : <Save />}Salvar contrato e atualizar parcelas</Button></div>}

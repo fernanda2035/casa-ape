@@ -1,23 +1,6 @@
 import type { Snapshot } from './casa-types';
 import { transactionRemaining } from './payment-calculations';
 
-export function summarizeMonth(snapshot: Snapshot, userId: string, month: string) {
-  const categories = new Map(snapshot.categories.map((category) => [category.id, category]));
-  const transactions = snapshot.transactions.filter((transaction) => transaction.date.startsWith(month));
-  let income = 0; let house = 0; let personal = 0;
-  for (const transaction of transactions) {
-    if (categories.get(transaction.category_id)?.kind === 'income') income += transaction.amount_cents;
-    else if (transaction.scope === 'house') house += transactionRemaining(snapshot, transaction);
-    else if (transaction.created_by === userId) personal += transactionRemaining(snapshot, transaction);
-  }
-  for (const payment of snapshot.financial_payments.filter((item) => item.payment_date.startsWith(month))) {
-    const transaction = snapshot.transactions.find((item) => item.id === payment.transaction_id);
-    if (!transaction) { house += payment.amount_cents; continue; }
-    if (transaction.scope === 'house') house += payment.amount_cents;
-    else if (transaction.created_by === userId) personal += payment.amount_cents;
-  }
-  return { income, house, personal, balance: income - house - personal };
-}
 
 export function addMonths(month: string, amount: number) {
   const date = new Date(`${month.slice(0,7)}-01T12:00:00Z`);
@@ -56,7 +39,7 @@ export function openingBalance(snapshot: Pick<Snapshot, 'households'>) {
 export function recurringIncomeFor(snapshot: Pick<Snapshot, 'recurring_incomes' | 'transactions'>, month: string) {
   const m = month.slice(0, 7);
   return snapshot.recurring_incomes.filter((r) => m > r.start_month.slice(0, 7) && (!r.end_month || m <= r.end_month.slice(0, 7))
-    && !snapshot.transactions.some((t) => t.date.startsWith(m) && t.category_id === r.category_id && t.paid_by_user_id === r.paid_by_user_id && t.description === r.description))
+    && !snapshot.transactions.some((t) => t.recurring_income_id != null && t.recurring_income_id === r.id && t.date.startsWith(m)))
     .reduce((sum, r) => sum + r.amount_cents, 0);
 }
 /** Card bill status for the month: paid in full, partly paid (with what is left) or open. */

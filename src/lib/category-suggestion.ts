@@ -1,11 +1,3 @@
-/** Matches an answer to one of the household's existing categories (case and accent insensitive). */
-const norm = (value: string) => value.normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase().replace(/^["'.\s]+|["'.\s]+$/g, '');
-export function matchCategory(answer: string, categories: string[]): string | null {
-  const wanted = norm(answer);
-  if (!wanted) return null;
-  return categories.find((name) => norm(name) === wanted) ?? null;
-}
-
 /** Lowercase, accent-free text with punctuation turned into single spaces. */
 const simplify = (value: string) => value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const words = (value: string) => new Set(value.split(' ').filter((word) => word.length >= 3));

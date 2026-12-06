@@ -78,6 +78,7 @@ beforeAll(async () => {
   await db.exec(readFileSync('supabase/migrations/20261126000010_backup_import_static_commands.sql', 'utf8'));
   await db.exec(backupV2Sql());
   await db.exec(migrationSection('20261126000017_safer_access_rules.sql', 'backup mensagens'));
+  await db.exec(migrationSection('20261126000018_invite_and_calculations.sql', 'backup spec'));
   await db.query('INSERT INTO public.households(id,name,created_by) VALUES($1,$2,$3)', [targetHouse, 'Destino vazio', targetUser]);
   await db.query('INSERT INTO public.household_members VALUES($1,$2,$3)', [targetHouse, targetUser, 'owner']);
   await db.exec('SET ROLE authenticated'); await signIn(targetUser);

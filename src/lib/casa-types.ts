@@ -8,11 +8,6 @@ export const today = () => new Date().toLocaleDateString('en-CA',{timeZone:'Amer
 export const monthOf = (date: string) => `${date.slice(0,7)}-01`;
 export const formatDate = (date: string) => { const [y, m, d] = date.slice(0, 10).split('-'); return d ? `${d}/${m}/${y}` : date; };
 export const monthLabel = (month: string) => new Intl.DateTimeFormat('pt-BR',{month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(`${month.slice(0,7)}-01T12:00:00Z`));
-export type EntryInput = {
-  id: string; description: string; category: string; amount_cents: number; date: string;
-  scope: 'house' | 'personal'; nature: 'fixed' | 'installment' | 'variable';
-  paid_by_user_id: string; account_id: string | null; card_id: string | null; installments: number;
-};
 
 /** Same month as `date`, on `day`, clamped to the month's last day (31 → 28/02). */
 export function withDueDay(date: string, day: number) {

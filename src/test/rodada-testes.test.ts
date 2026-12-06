@@ -62,7 +62,7 @@ describe('Previsão', () => {
 
 describe('Casos de borda', () => {
   it('mês sem lançamentos entra com 0 e mantém o acumulado', () => {
-    const l = monthlyLedger(snap({ transactions: [tx('a', '2029-10-01', 'gasto', 1000), tx('b', '2029-12-01', 'gasto', 1000)] }), 'u');
+    const l = monthlyLedger(snap({ transactions: [tx('a', '2029-10-01', 'gasto', 1000), tx('b', '2029-12-01', 'gasto', 1000)] }), 'u', '2029-12');
     expect(l.rows.map((r) => [r.month, r.balance, r.accumulated])).toEqual([['2029-10', -1000, -1000], ['2029-11', 0, -1000], ['2029-12', -1000, -2000]]);
   });
   it('vencimento 29/30/31 em mês curto vai para o último dia', () => { expect([withDueDay('2027-02-01', 29), withDueDay('2028-02-01', 30), withDueDay('2027-04-01', 31)]).toEqual(['2027-02-28', '2028-02-29', '2027-04-30']); });

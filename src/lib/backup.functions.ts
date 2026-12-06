@@ -47,5 +47,8 @@ export const importHouseBackup = createServerFn({ method: 'POST' })
       if (error.code === '55P03' || error.code === '57014') throw new Error('A casa está ocupada ou a operação demorou demais. Nada foi alterado; tente novamente.');
       throw new Error('A importação não foi concluída. Nenhum dado foi alterado; confira os registros e pagamentos do arquivo.');
     }
+    // Backups carry no link between lançamentos and recurring incomes: rebuild it so forecasts do not count a month twice.
+    const { error: linkError } = await context.supabase.rpc('link_recurring_income_entries', { h: data.household_id });
+    if (linkError) throw new Error('Os dados foram importados, mas não deu para ligar as receitas recorrentes aos lançamentos. Abra a previsão e confira as receitas.');
     return result;
   });

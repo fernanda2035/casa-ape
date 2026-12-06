@@ -12,7 +12,7 @@ export function exportBackup(snapshot: Snapshot, householdId: string, userId: st
   const person = (id: unknown) => {
     if (typeof id !== 'string') throw new Error('Responsável inválido.');
     let label = people.get(id);
-    if (!label) { label = `parceiro:${people.size}`; people.set(id, label); }
+    if (!label) { label = `pessoa:${people.size}`; people.set(id, label); }
     return label;
   };
   const ref = (id: unknown) => {

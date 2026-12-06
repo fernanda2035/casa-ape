@@ -5,7 +5,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 
 export const Route = createFileRoute('/reset-password')({
-  head: () => ({ meta: [{ title: 'Nova senha | Casa & Apê' }, { name: 'description', content: 'Crie uma nova senha para acessar o Casa & Apê com segurança.' }, { property: 'og:title', content: 'Nova senha | Casa & Apê' }, { property: 'og:description', content: 'Recupere o acesso ao controle financeiro do casal.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' }] }),
+  head: () => ({ meta: [{ title: 'Nova senha | Casa & Apê' }, { name: 'description', content: 'Crie uma nova senha para acessar o Casa & Apê com segurança.' }, { property: 'og:title', content: 'Nova senha | Casa & Apê' }, { property: 'og:description', content: 'Recupere o acesso ao controle financeiro da casa.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' }] }),
   component: ResetPassword,
 });
 

@@ -25,7 +25,7 @@ const navItems = [
   { to: '/projetos', label: 'Projetos', icon: Target },
   { to: '/previsao', label: 'Previsão', icon: ChartNoAxesCombined },
 ] as const;
-const titles: Record<string, string> = { '/inicio': 'Início', '/lancar': 'Novo lançamento', '/parcelas': 'Parcelas e planos', '/ape': 'Nosso apê', '/previsao': 'Previsão financeira', '/casa': 'Perfil e casa', '/pessoal': 'Meus gastos', '/lista': 'Lista da casa', '/projetos': 'Meus projetos' };
+const titles: Record<string, string> = { '/inicio': 'Início', '/lancar': 'Novo lançamento', '/parcelas': 'Parcelas e planos', '/ape': 'O apê', '/previsao': 'Previsão financeira', '/casa': 'Perfil e casa', '/pessoal': 'Meus gastos', '/lista': 'Lista da casa', '/projetos': 'Meus projetos' };
 
 type CasaContextValue = {
   /** Scoped to the chosen apartment: Início, Apê and Previsão all count the same plan. */

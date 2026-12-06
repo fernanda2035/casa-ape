@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { supabase } from '@/integrations/supabase/client';
 import { HouseholdProfiles } from '@/components/household-profiles';
 import { householdProfiles } from '@/lib/household-profiles';
+import { asPronoun, pronounLabels, pronouns, roleLabel, type Pronoun } from '@/lib/people';
 import { workspaceAreas } from '@/lib/workspace';
 import { Link } from '@tanstack/react-router';
 
@@ -24,23 +25,25 @@ function Casa() {
   const { profile, role, userId, household, snapshot, refresh } = useCasa();
   const areas = workspaceAreas(household);
   const [name, setName] = useState(profile?.full_name || '');
+  const [pronoun, setPronoun] = useState<Pronoun>(asPronoun(profile?.pronoun));
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   async function save(event: React.FormEvent) {
     event.preventDefault(); setBusy(true); setMessage('');
     try {
-      const { data, error } = await supabase.from('profiles').update({ full_name: name.trim() }).eq('id', userId).select('id');
+      const { data, error } = await supabase.from('profiles').update({ full_name: name.trim(), pronoun }).eq('id', userId).select('id');
       if (error || !data?.length) throw new Error();
       await refresh(); setMessage('Perfil atualizado.');
     } catch { setMessage('Não foi possível salvar o perfil. Tente novamente.'); }
     finally { setBusy(false); }
   }
   return <div className="max-w-xl">
-    <div className="mb-6 flex min-w-0 items-center gap-4"><ProfileAvatar profile={profile} className="size-16 shrink-0" /><div className="min-w-0"><h2 className="break-words text-2xl font-semibold">{profile?.full_name || 'Meu perfil'}</h2><p className="text-sm text-muted-foreground">{areas.house ? `${household.name} · ${role === 'owner' ? 'Dona' : 'Parceiro'}` : 'Meu espaço pessoal'}</p></div></div>
+    <div className="mb-6 flex min-w-0 items-center gap-4"><ProfileAvatar profile={profile} className="size-16 shrink-0" /><div className="min-w-0"><h2 className="break-words text-2xl font-semibold">{profile?.full_name || 'Meu perfil'}</h2><p className="text-sm text-muted-foreground">{areas.house ? `${household.name} · ${roleLabel(role)}` : 'Meu espaço pessoal'}</p></div></div>
     <form onSubmit={save} className="space-y-5">
       <label>Nome<input value={name} onChange={(event) => setName(event.target.value)} required maxLength={80} autoComplete="name" /></label>
+      <label>Como prefere que a gente se refira a você?<select value={pronoun} onChange={(event) => setPronoun(asPronoun(event.target.value))}>{pronouns.map((p) => <option key={p} value={p}>{pronounLabels[p]}</option>)}</select></label>
       <label>E-mail<input value={profile?.email || ''} type="email" readOnly /></label>
-      {areas.house && <label>Papel<input value={role === 'owner' ? 'Dona' : 'Parceiro'} readOnly /></label>}
+      {areas.house && <label>Papel<input value={roleLabel(role)} readOnly /></label>}
       {message && <p role="status" className="text-sm text-muted-foreground">{message}</p>}
       <Button disabled={busy}>{busy ? <LoaderCircle className="animate-spin" /> : <Save />}Salvar perfil</Button>
     </form>
@@ -63,13 +66,13 @@ function InviteCode({ householdId }: { householdId: string }) {
     catch { setNote('Não foi possível gerar o código. Tente novamente.'); }
     finally { setBusy(false); }
   }
-  const text = `Entre na nossa casa no Casa & Apê com o código ${code} (vale por 7 dias).`;
+  const text = `Entre na casa no Casa & Apê com o código ${code} (vale por 7 dias).`;
   async function share() {
     try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); setNote('Mensagem copiada.'); } } catch { /* Compartilhamento cancelado. */ }
   }
   return <section className="panel mt-8 p-5">
     <h3 className="panel-title">Convidar para a casa</h3>
-    <p className="mt-1 text-sm text-muted-foreground">Gere um código e envie para quem vai fazer parte. Cada código vale por 7 dias e para uma pessoa, que entra como parceiro.</p>
+    <p className="mt-1 text-sm text-muted-foreground">Gere um código e envie para quem vai fazer parte. Cada código vale por 7 dias e para uma pessoa, que entra como membro da casa.</p>
     {code && <p className="mt-4 rounded-md bg-muted p-4 text-center font-mono text-2xl font-bold tracking-widest" aria-label="Código de convite">{code}</p>}
     {note && <p role="status" className="mt-3 text-sm text-muted-foreground">{note}</p>}
     <div className="mt-4 flex flex-wrap gap-2">
@@ -97,7 +100,7 @@ function OpeningBalance() {
   }
   return <section className="panel mt-8 p-5">
     <h3 className="panel-title">Saldo inicial</h3>
-    <p className="mt-1 text-sm text-muted-foreground">Quanto vocês tinham (ou deviam) antes dos lançamentos. Todo saldo acumulado do app começa daqui. Use sinal de menos para dívida.</p>
+    <p className="mt-1 text-sm text-muted-foreground">Quanto havia em conta (ou de dívida) antes dos lançamentos. Todo saldo acumulado do app começa daqui. Use sinal de menos para dívida.</p>
     {role === 'owner' ? <form onSubmit={submit} className="mt-4 flex flex-wrap items-end gap-3"><label className="min-w-48">Saldo inicial (R$)<input inputMode="decimal" value={value} onChange={(event) => setValue(event.target.value)} placeholder="0,00" /></label><Button disabled={busy}>{busy ? <LoaderCircle className="animate-spin" /> : <Save />}Salvar</Button></form> : <p className="mt-4 font-semibold">{money(current)}</p>}
     {message && <p role="status" className="mt-3 text-sm">{message}</p>}
   </section>;

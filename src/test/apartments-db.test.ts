@@ -79,10 +79,10 @@ describe('Migração dos apês, PostgreSQL local', () => {
     const nulls = await db.query<{ n: number }>("SELECT count(*)::int AS n FROM information_schema.columns WHERE column_name='apartment_id' AND is_nullable='YES' AND table_schema='public'");
     expect(nulls.rows[0]?.n).toBe(0);
   });
-  it('membro (parceiro) lê os apês, mas não cria, renomeia nem exclui', async () => {
+  it('membro (não responsável) lê os apês, mas não cria, renomeia nem exclui', async () => {
     await as(partner);
     expect(await apartmentsOf(withData)).toHaveLength(1);
-    await expect(db.query("INSERT INTO public.apartments(household_id, name) VALUES ($1, 'Da parceira')", [withData])).rejects.toThrow('row-level security');
+    await expect(db.query("INSERT INTO public.apartments(household_id, name) VALUES ($1, 'De outro membro')", [withData])).rejects.toThrow('row-level security');
     expect((await db.query("UPDATE public.apartments SET name='x' WHERE household_id=$1", [withData])).affectedRows).toBe(0);
     expect((await db.query('DELETE FROM public.apartments WHERE household_id=$1', [withData])).affectedRows).toBe(0);
     await as(stranger);

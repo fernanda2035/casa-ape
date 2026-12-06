@@ -10,7 +10,7 @@ import { PlanEdit, PlanEnd, TransactionAdvance } from '@/components/financial-ac
 import { planMonthAmount, transactionRemaining } from '@/lib/payment-calculations';
 
 export const Route = createFileRoute('/_authenticated/_app/parcelas')({
-  head: () => ({ meta: [{ title: 'Parcelas e planos | Casa & Apê' }, { name: 'description', content: 'Acompanhe parcelas ativas, valores restantes e os próximos 36 meses.' }, { property: 'og:title', content: 'Parcelas e planos | Casa & Apê' }, { property: 'og:description', content: 'O peso das parcelas no orçamento do casal.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' }] }),
+  head: () => ({ meta: [{ title: 'Parcelas e planos | Casa & Apê' }, { name: 'description', content: 'Acompanhe parcelas ativas, valores restantes e os próximos 36 meses.' }, { property: 'og:title', content: 'Parcelas e planos | Casa & Apê' }, { property: 'og:description', content: 'O peso das parcelas no orçamento da casa.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' }] }),
   component: Parcelas,
 });
 function Parcelas() {

@@ -112,7 +112,7 @@ describe('Seletor de apê na tela', () => {
 });
 
 describe('Criar, renomear e excluir planejamentos', () => {
-  it('membro (parceiro) não vê o botão de novo planejamento nem renomear/excluir', () => {
+  it('membro (não responsável) não vê o botão de novo planejamento nem renomear/excluir', () => {
     useContext('partner', [apartment(sourceApartment, 'Meu apê'), apartment(beach, 'Apê da praia')]);
     render(<ApartmentManager onOpen={vi.fn()} />);
     expect(screen.queryByRole('button', { name: /Novo planejamento/ })).toBeNull();

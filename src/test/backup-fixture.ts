@@ -19,7 +19,7 @@ export function backupFixture(): Snapshot {
   const s = Object.fromEntries(dataTables.map(t => [t, []])) as unknown as Snapshot;
   s.households = [{ id: sourceHouse, created_by: sourceUser, name: 'Casa de exemplo', opening_balance_cents: 80000, home_list_saved_cents: 50000, house_enabled: true, apartment_enabled: true }];
   s.household_members = [{ household_id: sourceHouse, user_id: sourceUser, role: 'owner' }];
-  s.profiles = [{ id: sourceUser, full_name: 'Pessoa exemplo', email: 'nao-exportar@example.test', avatar_url: null, created_at: stamp, updated_at: stamp }];
+  s.profiles = [{ id: sourceUser, full_name: 'Pessoa exemplo', email: 'nao-exportar@example.test', avatar_url: null, pronoun: 'neutro', created_at: stamp, updated_at: stamp }];
   s.categories = [{ ...base, id: incomeId, name: 'Salário', kind: 'income', monthly_cap_cents: null }, { ...base, id: expenseId, name: 'Casa', kind: 'expense', monthly_cap_cents: 60000 }];
   s.accounts = [{ ...base, id: accountId, name: 'Conta', kind: 'bank', due_day: null }];
   s.cards = [{ ...base, id: cardId, name: 'Inter', due_day: 7, closing_day: 29, scope: 'personal', total_debt_cents: 100000 }];

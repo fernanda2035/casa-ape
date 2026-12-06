@@ -16,7 +16,7 @@ export function Onboarding({ onDone }: { onDone: () => Promise<unknown> }) {
   const [investment, setInvestment] = useState(false);
   const [investmentName, setInvestmentName] = useState('');
   const [investmentKind, setInvestmentKind] = useState<typeof projectKinds[number]>('both');
-  const [name, setName] = useState('Nossa casa');
+  const [name, setName] = useState('Minha casa');
   const [token, setToken] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -62,7 +62,7 @@ export function Onboarding({ onDone }: { onDone: () => Promise<unknown> }) {
           {investment && <><label>Nome do investimento<input value={investmentName} onChange={e => setInvestmentName(e.target.value)} maxLength={100} required /></label><label>Tipo<select value={investmentKind} onChange={e => { const kind = projectKinds.find(k => k === e.target.value); if (kind) setInvestmentKind(kind); }}>{projectKinds.map(k => <option key={k} value={k}>{projectKindLabels[k]}</option>)}</select></label></>}
         </> : mode === 'invite' ? <>
           <label>Código do convite<input value={token} onChange={(event) => setToken(event.target.value)} required placeholder="Ex.: ABCDE-23456" autoComplete="off" /></label>
-          <p className="flex gap-2 text-xs leading-5 text-muted-foreground"><Mail className="mt-0.5 size-4 shrink-0" />Peça o código para a dona da casa. Cada código vale por 7 dias e para uma pessoa.</p>
+          <p className="flex gap-2 text-xs leading-5 text-muted-foreground"><Mail className="mt-0.5 size-4 shrink-0" />Peça o código para a pessoa responsável pela casa. Cada código vale por 7 dias e para uma pessoa.</p>
         </> : null}
         {error && <p role="alert" className="rounded-md bg-rose-soft p-3 text-sm text-destructive">{error}</p>}
         <Button className="w-full" disabled={busy}>{busy ? <LoaderCircle className="animate-spin" /> : mode === 'invite' ? <KeyRound /> : mode === 'create' ? <Home /> : <Wallet />}{mode === 'personal' ? 'Começar com meu pessoal' : mode === 'create' ? 'Criar pessoal e projetos' : 'Entrar na casa'}</Button>

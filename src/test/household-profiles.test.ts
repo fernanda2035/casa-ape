@@ -12,7 +12,7 @@ function fixture() {
 }
 
 describe('Perfis da casa, somente consulta com exemplos locais', () => {
-  it('inclui o parceiro da casa atual, sem incluir quem está em outra casa ou a própria pessoa', () => {
+  it('inclui o membro da casa atual, sem incluir quem está em outra casa ou a própria pessoa', () => {
     expect(householdProfiles(fixture(), sourceHouse, sourceUser).map(p => p.id)).toEqual([partnerUser]);
   });
   it('não oferece dados do perfil de uma casa da qual a pessoa não participa', () => {

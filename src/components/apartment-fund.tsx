@@ -22,7 +22,7 @@ export function ApartmentFund() {
   const [date, setDate] = useState(today());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const name = (id: string) => id === userId ? 'Eu' : (snapshot.profiles.find((p) => p.id === id)?.full_name.split(' ')[0] || 'Parceiro');
+  const name = (id: string) => id === userId ? 'Eu' : (snapshot.profiles.find((p) => p.id === id)?.full_name.split(' ')[0] || 'Membro da casa');
   const people = snapshot.household_members.map((m) => m.user_id);
   const entries = snapshot.apartment_fund_entries;
   const summary = fundSummary(entries, userId, onlyMine);
@@ -38,7 +38,7 @@ export function ApartmentFund() {
   }
   return <section className="panel mt-6 p-5" aria-label="Caixinha do apê">
     <div className="flex flex-wrap items-end justify-between gap-3"><div><h2 className="panel-title">Caixinha do apê</h2><p className="mt-1 text-sm text-muted-foreground">Dinheiro separado só para o apartamento.</p></div>
-      <div className="flex gap-2" role="group" aria-label="De quem é o dinheiro"><Button size="sm" variant={onlyMine ? 'default' : 'outline'} aria-pressed={onlyMine} onClick={() => setOnlyMine(true)}>Só meu dinheiro</Button><Button size="sm" variant={!onlyMine ? 'default' : 'outline'} aria-pressed={!onlyMine} onClick={() => setOnlyMine(false)}>Meu + do parceiro</Button></div></div>
+      <div className="flex gap-2" role="group" aria-label="De quem é o dinheiro"><Button size="sm" variant={onlyMine ? 'default' : 'outline'} aria-pressed={onlyMine} onClick={() => setOnlyMine(true)}>Só meu dinheiro</Button><Button size="sm" variant={!onlyMine ? 'default' : 'outline'} aria-pressed={!onlyMine} onClick={() => setOnlyMine(false)}>Todos da casa</Button></div></div>
     <div className="mt-4 grid gap-3 sm:grid-cols-3">
       <article className="rounded-lg border p-4"><p className="text-sm text-muted-foreground">Saldo na caixinha</p><p className={`metric-value mt-2 ${summary.balance < 0 ? 'text-destructive' : 'text-success'}`}>{money(summary.balance)}</p></article>
       <article className="rounded-lg border p-4"><p className="text-sm text-muted-foreground">Guardado</p><p className="metric-value mt-2">{money(summary.deposits)}</p></article>
@@ -46,7 +46,7 @@ export function ApartmentFund() {
     </div>
     <div className="mt-4"><Button size="sm" variant="outline" onClick={() => setOpen(!open)}><Plus />{open ? 'Fechar' : 'Lançar na caixinha'}</Button></div>
     {open && <form onSubmit={submit} className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-      <fieldset className="sm:col-span-2 xl:col-span-3"><legend className="mb-2 text-sm font-medium">O que é</legend><div className="flex flex-wrap gap-2"><Button type="button" size="sm" variant={kind === 'deposit' ? 'default' : 'outline'} aria-pressed={kind === 'deposit'} onClick={() => setKind('deposit')}>Guardei dinheiro</Button><Button type="button" size="sm" variant={kind === 'expense' ? 'default' : 'outline'} aria-pressed={kind === 'expense'} onClick={() => setKind('expense')}>Gastei com o apê</Button></div></fieldset>
+      <fieldset className="sm:col-span-2 xl:col-span-3"><legend className="mb-2 text-sm font-medium">O que é</legend><div className="flex flex-wrap gap-2"><Button type="button" size="sm" variant={kind === 'deposit' ? 'default' : 'outline'} aria-pressed={kind === 'deposit'} onClick={() => setKind('deposit')}>Depósito</Button><Button type="button" size="sm" variant={kind === 'expense' ? 'default' : 'outline'} aria-pressed={kind === 'expense'} onClick={() => setKind('expense')}>Gasto com o apê</Button></div></fieldset>
       {kind === 'expense' && <label>Para quê<select value={purpose} onChange={(e) => setPurpose(e.target.value as FundPurpose)}>{(Object.keys(fundPurposes) as FundPurpose[]).map((k) => <option key={k} value={k}>{fundPurposes[k]}</option>)}</select></label>}
       <label>Dinheiro de quem<select value={owner} onChange={(e) => setOwner(e.target.value)}>{people.map((id) => <option key={id} value={id}>{name(id)}</option>)}</select></label>
       <label>Valor (R$)<input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0,00" required /></label>

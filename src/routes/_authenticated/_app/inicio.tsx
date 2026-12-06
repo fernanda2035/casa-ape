@@ -11,7 +11,7 @@ import { apartmentPayments } from '@/lib/apartment-calculations';
 import { workspaceAreas } from '@/lib/workspace';
 
 export const Route = createFileRoute('/_authenticated/_app/inicio')({
-  head: () => ({ meta: [{ title: 'Início | Casa & Apê' }, { name: 'description', content: 'Resumo mensal das receitas, gastos da casa e despesas pessoais do casal.' }, { property: 'og:title', content: 'Início | Casa & Apê' }, { property: 'og:description', content: 'O mês financeiro da casa em uma visão clara.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' }] }),
+  head: () => ({ meta: [{ title: 'Início | Casa & Apê' }, { name: 'description', content: 'Resumo mensal das receitas, gastos da casa e despesas pessoais da casa.' }, { property: 'og:title', content: 'Início | Casa & Apê' }, { property: 'og:description', content: 'O mês financeiro da casa em uma visão clara.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' }] }),
   component: Inicio,
 });
 function Inicio() {
@@ -28,7 +28,7 @@ function Inicio() {
   const overdue = upcoming.filter((u) => u.overdue);
   const firstName = profile?.full_name.split(' ')[0] || 'você';
   return <>
-    <PageHeader eyebrow={`Olá, ${firstName}`} title={areas.house ? 'O mês de vocês, sem surpresas' : 'Meu mês, sem surpresas'} description={areas.house ? 'Acompanhe o que entrou, o que é da casa e o que é só seu.' : 'Meu orçamento pessoal'} action={<label className="min-w-40">Mês do resumo<input type="month" value={month} onChange={(event) => setMonth(event.target.value)} /></label>} />
+    <PageHeader eyebrow={`Olá, ${firstName}`} title={areas.house ? 'O mês da casa, sem surpresas' : 'Meu mês, sem surpresas'} description={areas.house ? 'Acompanhe o que entrou, o que é da casa e o que é só seu.' : 'Meu orçamento pessoal'} action={<label className="min-w-40">Mês do resumo<input type="month" value={month} onChange={(event) => setMonth(event.target.value)} /></label>} />
     <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label={`Resumo de ${monthLabel(`${month}-01`)}`}>
       <Metric title="Entradas" value={summary.income} icon={ArrowUpRight} />
       {areas.house && <Metric title="Gastos da casa" value={summary.house} icon={WalletCards} />}
@@ -56,7 +56,7 @@ function Inicio() {
       {recent.length ? <div className="overflow-x-auto"><table className="w-full min-w-[650px]"><thead><tr><th>Descrição</th><th>Categoria</th><th>Data</th><th>Escopo</th><th className="text-right">Valor</th></tr></thead><tbody>{recent.map((item) => { const category = categories.get(item.category_id); const income = category?.kind === 'income'; return <tr key={item.id}><td className="font-medium">{item.description}{item.installment_total>1 && <span className="ml-2 text-xs text-muted-foreground">{item.installment_no}/{item.installment_total}</span>}</td><td>{category?.name || 'Sem categoria'}</td><td>{formatDate(item.date)}</td><td><span className="rounded-full bg-muted px-2.5 py-1 text-xs">{item.scope==='house'?'Casa':'Pessoal'}</span></td><td className={`text-right font-semibold ${income?'text-success':''}`}>{income?'+':'−'} {money(item.amount_cents)}</td></tr>; })}</tbody></table></div> : <EmptyState icon={ReceiptText} title="Nenhum lançamento neste mês" description="Comece registrando uma despesa da casa ou pessoal. Ela aparecerá aqui e na previsão." action={<Button asChild><Link to="/lancar">Fazer primeiro lançamento<ArrowRight /></Link></Button>} />}
     </section>
     {!areas.house && <Button asChild variant="outline" className="mt-5"><Link to="/projetos"><Plus />Criar casa ou investimento</Link></Button>}
-    {areas.house && <p className="mt-5 text-xs leading-5 text-muted-foreground">Despesas pessoais do outro membro não entram no seu resumo. A dona da casa tem acesso de leitura a todas, conforme as regras de privacidade.</p>}
+    {areas.house && <p className="mt-5 text-xs leading-5 text-muted-foreground">Despesas pessoais das outras pessoas da casa não entram no seu resumo. A pessoa responsável pela casa tem acesso de leitura a todas, conforme as regras de privacidade.</p>}
   </>;
 }
 function Metric({ title, value, icon: Icon, emphasis=false }: { title:string; value:number; icon:typeof ArrowUpRight; emphasis?:boolean }) {

@@ -79,6 +79,7 @@ beforeAll(async () => {
   await db.exec(backupV2Sql());
   await db.exec(migrationSection('20261126000017_safer_access_rules.sql', 'backup mensagens'));
   await db.exec(migrationSection('20261126000018_invite_and_calculations.sql', 'backup spec'));
+  await db.exec(migrationSection('20261126000019_neutral_language_pronoun.sql', 'backup spec pessoa'));
   await db.query('INSERT INTO public.households(id,name,created_by) VALUES($1,$2,$3)', [targetHouse, 'Destino vazio', targetUser]);
   await db.query('INSERT INTO public.household_members VALUES($1,$2,$3)', [targetHouse, targetUser, 'owner']);
   await db.exec('SET ROLE authenticated'); await signIn(targetUser);
@@ -157,7 +158,7 @@ describe('RPC real executada só em PostgreSQL local descartável', () => {
   });
   it('revalida outros responsáveis dentro da função, sem depender da tela', async () => {
     const b = portable(); const row = b.data.transactions[0]; if (!row) throw new Error('Fixture inválida');
-    row['paid_by_user_id'] = 'parceiro:1';
+    row['paid_by_user_id'] = 'pessoa:1';
     await expect(importLocal(b, 'SUBSTITUIR')).rejects.toThrow('outra pessoa');
   });
   it('bloqueia revisão desatualizada, evitando apagar alterações posteriores ao backup', async () => {
@@ -179,7 +180,7 @@ describe('RPC real executada só em PostgreSQL local descartável', () => {
     expect(JSON.stringify(row.import_counts)).not.toContain('amount_cents');
     await db.exec('SET ROLE authenticated');
   });
-  it('parceiro não importa; não membro não exporta; anon não executa', async () => {
+  it('membro não importa; não membro não exporta; anon não executa', async () => {
     const ownerState = await readDestination();
     await db.exec('RESET ROLE');
     await db.query('INSERT INTO public.household_members VALUES($1,$2,$3)', [targetHouse, partnerUser, 'partner']);

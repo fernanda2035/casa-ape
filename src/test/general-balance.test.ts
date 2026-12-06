@@ -33,7 +33,7 @@ describe('Saldo único', () => {
 import { scenarioResult } from '@/lib/monthly-ledger';
 describe('Cenários da previsão', () => {
   const base = () => ({ ...snap([tx('g', '2029-10-10', 'gasto', 1000), tx('s', '2029-11-05', 'sal', 400, { paid_by_user_id: 'p', created_by: 'p', scope: 'house' }), tx('sp', '2029-11-06', 'sal', 5000, { paid_by_user_id: 'p', created_by: 'p', scope: 'personal' })]), recurring_incomes: [{ id: 'r', description: 'Salário', category_id: 'sal', paid_by_user_id: 'u', amount_cents: 1000, start_month: '2028-11-01', end_month: null }] }) as unknown as Snapshot;
-  it('só minha renda ignora as entradas do parceiro; a renda pessoal do parceiro nunca entra', () => {
+  it('só minha renda ignora as entradas de outro membro; a renda pessoal de outro membro nunca entra', () => {
     const all = monthlyLedger(base(), 'u', undefined, { incomeOf: 'all' });
     const mine = monthlyLedger(base(), 'u', undefined, { incomeOf: 'mine' });
     expect(all.rows.find((r) => r.month === '2029-11')!.income).toBe(1400);

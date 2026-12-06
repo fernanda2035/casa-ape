@@ -18,7 +18,7 @@ export const Route = createFileRoute('/_authenticated/_app/previsao')({
   component: Previsao,
 });
 type Scenario = 'mine' | 'partner' | 'raise';
-const scenarioNames: Record<Scenario, string> = { mine: 'Só minha renda', partner: 'Com renda do parceiro', raise: 'Com reajuste salarial anual' };
+const scenarioNames: Record<Scenario, string> = { mine: 'Só minha renda', partner: 'Com toda a renda da casa', raise: 'Com reajuste salarial anual' };
 function Previsao() {
   const { snapshot, userId, apartment: chosen } = useCasa();
   const start = monthOf(today()).slice(0,7);

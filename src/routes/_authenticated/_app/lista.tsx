@@ -75,9 +75,9 @@ function Lista() {
     <label>Valor previsto (R$, cada)<input name="estimated" inputMode="decimal" defaultValue={item ? (item.estimated_cents / 100).toFixed(2).replace('.', ',') : ''} /></label>
     <label>Quantidade<input name="quantity" type="number" min={1} max={99} defaultValue={item?.quantity ?? 1} /></label>
     <label>Onde comprar<input name="store" list="home-stores" defaultValue={item?.store ?? ''} maxLength={120} placeholder="Magalu, Leroy, Shopee…" /></label>
-    <label>Link do que eu quero<input name="link" type="url" defaultValue={item?.link ?? ''} maxLength={500} placeholder="https://…" /></label>
-    <label className="flex min-h-11 flex-row items-center gap-2 self-end"><input name="bought" type="checkbox" className="size-4" defaultChecked={item?.bought ?? false} />Já comprei</label>
-    <label>Quanto paguei (R$)<input name="paid" inputMode="decimal" defaultValue={item?.paid_cents != null ? (item.paid_cents / 100).toFixed(2).replace('.', ',') : ''} placeholder="Se já comprou" /></label>
+    <label>Link do produto<input name="link" type="url" defaultValue={item?.link ?? ''} maxLength={500} placeholder="https://…" /></label>
+    <label className="flex min-h-11 flex-row items-center gap-2 self-end"><input name="bought" type="checkbox" className="size-4" defaultChecked={item?.bought ?? false} />Comprado</label>
+    <label>Valor pago (R$)<input name="paid" inputMode="decimal" defaultValue={item?.paid_cents != null ? (item.paid_cents / 100).toFixed(2).replace('.', ',') : ''} placeholder="Se já comprou" /></label>
     <label className="sm:col-span-2">Observação<input name="notes" defaultValue={item?.notes ?? ''} maxLength={300} placeholder="Modelo, cor, medida…" /></label>
     <div className="flex items-end gap-2"><Button disabled={busy}>{busy ? <LoaderCircle className="animate-spin" /> : <Check />}Salvar</Button><Button type="button" variant="ghost" onClick={() => setEditing(null)}><X />Cancelar</Button></div>
   </form>;
@@ -109,10 +109,10 @@ function Lista() {
     {editing === 'new' && <div className="mt-3">{form(null)}</div>}
     <ul className="mt-4 divide-y rounded-lg border">{visible.map((item) => editing !== 'new' && editing?.id === item.id ? <li key={item.id} className="p-2">{form(item)}</li> :
       <li key={item.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 p-3 sm:flex">
-        <div className="min-w-0 sm:flex-1"><p className={`truncate font-medium ${item.bought || item.have ? 'text-muted-foreground line-through' : ''}`}>{item.name}</p><p className="text-xs text-muted-foreground">{item.quantity > 1 ? `${item.quantity}× · ` : ''}{item.category} · prioridade {item.priority}{item.store ? ` · ${item.store}` : ''}{item.notes ? ` · ${item.notes}` : ''}</p>{safeLink(item.link) && <a href={safeLink(item.link)!} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs text-primary underline-offset-2 hover:underline">Ver o que eu quero<ExternalLink className="size-3" /></a>}</div>
+        <div className="min-w-0 sm:flex-1"><p className={`truncate font-medium ${item.bought || item.have ? 'text-muted-foreground line-through' : ''}`}>{item.name}</p><p className="text-xs text-muted-foreground">{item.quantity > 1 ? `${item.quantity}× · ` : ''}{item.category} · prioridade {item.priority}{item.store ? ` · ${item.store}` : ''}{item.notes ? ` · ${item.notes}` : ''}</p>{safeLink(item.link) && <a href={safeLink(item.link)!} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs text-primary underline-offset-2 hover:underline">Ver produto<ExternalLink className="size-3" /></a>}</div>
         <span className="shrink-0 tabular-nums">{money(item.bought && item.paid_cents !== null ? item.paid_cents : itemCost(item))}{!item.estimated_cents && !item.bought ? <span className="block text-[10px] text-warning">sem valor previsto</span> : null}</span>
         <div className="col-span-2 flex shrink-0 flex-wrap gap-1">
-          <Button size="sm" variant={item.bought ? 'default' : 'outline'} disabled={busy} onClick={() => run(() => save({ data: { ...base(item), bought: !item.bought, paid_cents: item.bought ? null : item.paid_cents } }))}>{item.bought ? 'Comprado' : 'Comprei'}</Button>
+          <Button size="sm" variant={item.bought ? 'default' : 'outline'} disabled={busy} onClick={() => run(() => save({ data: { ...base(item), bought: !item.bought, paid_cents: item.bought ? null : item.paid_cents } }))}>{item.bought ? 'Comprado' : 'Marcar comprado'}</Button>
           <Button size="sm" variant={item.have ? 'default' : 'ghost'} disabled={busy} onClick={() => run(() => save({ data: { ...base(item), have: !item.have } }))}>Já tenho</Button>
           <Button size="icon" variant="ghost" aria-label={`Editar ${item.name}`} onClick={() => setEditing(item)}><Pencil /></Button>
           <Button size="icon" variant="ghost" aria-label={`Remover ${item.name}`} disabled={busy} onClick={() => { if (confirm(`Remover ${item.name}?`)) void run(() => remove({ data: { id: item.id } })); }}><Trash2 /></Button>

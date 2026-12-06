@@ -19,7 +19,11 @@ const bool: FieldSpec = { type: 'boolean' };
 const date: FieldSpec = { type: 'string', format: 'date' };
 const month: FieldSpec = { type: 'string', format: 'month' };
 const localId: FieldSpec = { type: 'string', pattern: '^[a-z_]+-[1-9][0-9]*$', max: 80 };
+/** Who a row belongs to: "eu" is whoever exported; other people are numbered. Version 1 files said parceiro:N. */
 const person: FieldSpec = { type: 'string', pattern: '^(eu|parceiro:[1-9][0-9]*)$' };
+const personV2: FieldSpec = { type: 'string', pattern: '^(eu|pessoa:[1-9][0-9]*)$' };
+/** The same specification with version 2 person labels (pessoa:N). */
+const withPersonV2 = (s: FieldSpec): FieldSpec => s === person ? personV2 : s.fields ? { ...s, fields: Object.fromEntries(Object.entries(s.fields).map(([k, v]) => [k, withPersonV2(v)])) } : s;
 const scope: FieldSpec = { type: 'string', enum: ['house', 'personal'] };
 const choice = (...values: string[]): FieldSpec => ({ type: 'string', enum: values });
 const nullable = (s: FieldSpec): FieldSpec => ({ ...s, nullable: true });
@@ -73,11 +77,11 @@ const rowSpecsV1: Record<Exclude<BackupTable, 'apartments'>, FieldSpec> = {
   home_items: object({ ...identity, name: text(160), category: text(60), priority: integer(1, 3), estimated_cents: money, have: bool, bought: bool, paid_cents: nullable(money), notes: nullable(text(300, 0)), link: nullable({ type: 'string', format: 'url', max: 500 }), store: nullable(text(120, 0)), quantity: integer(1, 99) }),
 };
 const scoped = (t: string) => (apartmentScopedTables as readonly string[]).includes(t);
-export const rowSpecs: Record<BackupTable, FieldSpec> = {
+export const rowSpecs: Record<BackupTable, FieldSpec> = Object.fromEntries(Object.entries({
   ...Object.fromEntries(backupTablesV1.map(t => [t, scoped(t) ? object({ ...rowSpecsV1[t].fields, apartment_id: localId }) : rowSpecsV1[t]])) as Record<Exclude<BackupTable, 'apartments'>, FieldSpec>,
   property_plan: object({ ...rowSpecsV1.property_plan.fields, assumptions: assumptionSpec, apartment_id: localId }),
   apartments: object({ ...identity, name: text(80) }),
-};
+}).map(([t, spec]) => [t, withPersonV2(spec)])) as Record<BackupTable, FieldSpec>;
 const header = (version: number) => ({ app: { type: 'string', enum: ['casa-ape'] } as FieldSpec, schema_version: { type: 'number', enum: [version] } as FieldSpec, exported_at: { type: 'string', format: 'datetime' } as FieldSpec });
 /** Version 1, still accepted on import: exactly the original specification (backup_spec_v1 in SQL). */
 export const backupSpecV1 = object({ ...header(1), data: object(Object.fromEntries(backupTablesV1.map(t => [t, list(rowSpecsV1[t], t === 'households' || t === 'property_plan' ? 1 : 10000)]))) });
@@ -121,8 +125,11 @@ type BackupV1 = { app: 'casa-ape'; schema_version: 1; exported_at: string; data:
 export const V1_APARTMENT_ID = 'apartments-1';
 /** A version 1 file becomes version 2 with one apartment, "Meu apê", holding every apartment row. Same rule as the SQL importer. */
 export function upgradeBackupV1(backup: BackupV1): Backup {
-  const data = { ...backup.data, apartments: [{ id: V1_APARTMENT_ID, created_by: 'eu', name: 'Meu apê' }] } as Record<BackupTable, PortableRow[]>;
-  for (const t of apartmentScopedTables) data[t] = backup.data[t].map(row => ({ ...row, apartment_id: V1_APARTMENT_ID }));
+  // parceiro:N (version 1) is read as pessoa:N (version 2).
+  const relabel = (row: PortableRow): PortableRow => Object.fromEntries(Object.entries(row).map(([k, v]) => [k, (personFields as readonly string[]).includes(k) && typeof v === 'string' ? v.replace(/^parceiro:/, 'pessoa:') : v]));
+  const data = Object.fromEntries(Object.entries(backup.data).map(([t, list]) => [t, list.map(relabel)])) as Record<BackupTable, PortableRow[]>;
+  data.apartments = [{ id: V1_APARTMENT_ID, created_by: 'eu', name: 'Meu apê' }];
+  for (const t of apartmentScopedTables) data[t] = data[t].map(row => ({ ...row, apartment_id: V1_APARTMENT_ID }));
   return { app: 'casa-ape', schema_version: 2, exported_at: backup.exported_at, data };
 }
 const backupV1Schema = schemaFromSpec(backupSpecV1);

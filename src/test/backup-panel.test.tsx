@@ -46,7 +46,7 @@ describe('Botões de backup com respostas simuladas, sem gravar no banco', () =>
     expect(download).toHaveBeenCalledWith(expect.any(Blob), 'casa-ape-backup-2026-12-05-antes-importacao.json');
   });
   it('não lê o destino nem grava se houver outro responsável', async () => {
-    const b = backup(); const tx = b.data.transactions[0]; if (!tx) throw new Error('Fixture inválida'); tx['paid_by_user_id'] = 'parceiro:1';
+    const b = backup(); const tx = b.data.transactions[0]; if (!tx) throw new Error('Fixture inválida'); tx['paid_by_user_id'] = 'pessoa:1';
     const readBackup = vi.fn(); const importData = vi.fn();
     render(<BackupPanel isOwner householdName="Casa de exemplo" readBackup={readBackup} importData={importData} onImported={vi.fn()} />);
     upload(b); await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());

@@ -23,13 +23,13 @@ describe('Confirmação e backup de segurança antes de gravar', () => {
     await expect(confirmBackupImport({ backup: b(), destination: { backup: b(), revision: 'r1' }, confirmation: 'SUBSTITUIR', isOwner: true, downloadSafety: () => { throw new Error('Download bloqueado'); }, importData })).rejects.toThrow('Download bloqueado');
     expect(importData).not.toHaveBeenCalled();
   });
-  it('bloqueia parceiro na ação, mesmo sem depender da tela', async () => {
+  it('bloqueia registros de outra pessoa na ação, mesmo sem depender da tela', async () => {
     const importData = vi.fn();
     await expect(confirmBackupImport({ backup: b(), destination: { backup: b(), revision: 'r1' }, confirmation: 'SUBSTITUIR', isOwner: false, downloadSafety: vi.fn(), importData })).rejects.toThrow('Só a pessoa responsável pela casa pode importar.');
     expect(importData).not.toHaveBeenCalled();
   });
   it('registros de outro responsável nunca chegam à gravação', async () => {
-    const backup = b(); const row = backup.data.transactions[0]; if (!row) throw new Error('Fixture inválida'); row['paid_by_user_id'] = 'parceiro:1';
+    const backup = b(); const row = backup.data.transactions[0]; if (!row) throw new Error('Fixture inválida'); row['paid_by_user_id'] = 'pessoa:1';
     const importData = vi.fn();
     await expect(confirmBackupImport({ backup, destination: { backup: b(), revision: 'r1' }, confirmation: 'SUBSTITUIR', isOwner: true, downloadSafety: vi.fn(), importData })).rejects.toThrow('1 registros');
     expect(importData).not.toHaveBeenCalled();

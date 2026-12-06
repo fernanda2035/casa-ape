@@ -16,7 +16,7 @@ import { ApartmentManager, ApartmentSwitcher } from '@/components/apartment-swit
 import { EmptyState } from '@/components/empty-state';
 
 export const Route = createFileRoute('/_authenticated/_app/ape')({
-  head: () => ({ meta: [{ title: 'Nosso apê | Casa & Apê' }, { name: 'description', content: 'Valores do apartamento, descontos, entrada, documentação e parcelas antes e após as chaves.' }, { property: 'og:title', content: 'Nosso apê | Casa & Apê' }, { property: 'og:description', content: 'Planejamento de cada pagamento do apartamento.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' }] }),
+  head: () => ({ meta: [{ title: 'O apê | Casa & Apê' }, { name: 'description', content: 'Valores do apartamento, descontos, entrada, documentação e parcelas antes e após as chaves.' }, { property: 'og:title', content: 'O apê | Casa & Apê' }, { property: 'og:description', content: 'Planejamento de cada pagamento do apartamento.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' }] }),
   // ?apto=<id> opens one apartment plan; anything else is ignored and the app picks the last one seen.
   validateSearch: (search: Record<string, unknown>): { apto?: string } => {
     const apto = search['apto'];
@@ -29,7 +29,7 @@ function Ape() {
   const navigate = useNavigate();
   const open = (id: string | null) => { void navigate({ to: '/ape', search: id ? { apto: id } : {} }); };
   return <>
-    <PageHeader eyebrow="Conquista compartilhada" title="Nosso apê" description="Cada valor, cada data, cada passo até a chave." />
+    <PageHeader eyebrow="Rumo às chaves" title="O apê" description="Cada valor, cada data, cada passo até a chave." />
     <Link to="/lista" className="panel mb-4 flex items-center justify-between p-4 text-sm font-medium hover:border-primary">Lista da casa: móveis, eletros e utilidades para comprar<span className="text-primary">Abrir →</span></Link>
     <div className="mb-5 flex flex-wrap items-center justify-between gap-3"><ApartmentSwitcher onSelect={open} /><ApartmentManager onOpen={open} /></div>
     {apartment ? <ApartmentPlan key={apartment.id} /> : <EmptyState icon={Building2} title="Nenhum planejamento de apê" description={role === 'owner' ? 'Crie um planejamento para cadastrar o contrato, as parcelas e a caixinha.' : 'A pessoa responsável pela casa pode criar um planejamento.'} />}

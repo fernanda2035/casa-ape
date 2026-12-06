@@ -19,8 +19,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   head: () => ({
     meta: [
       { charSet: 'utf-8' }, { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-      { title: 'Casa & Apê | Finanças do casal' }, { name: 'description', content: 'Controle financeiro seguro para a casa e os planos do casal.' },
-      { name: 'author', content: 'Casa & Apê' }, { property: 'og:title', content: 'Casa & Apê | Finanças do casal' },
+      { title: 'Casa & Apê | Finanças da casa' }, { name: 'description', content: 'Controle financeiro seguro para a casa e os planos da casa.' },
+      { name: 'author', content: 'Casa & Apê' }, { property: 'og:title', content: 'Casa & Apê | Finanças da casa' },
       { property: 'og:description', content: 'O orçamento da casa e os planos para o apê, juntos e protegidos.' },
       { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' }, { name: 'theme-color', content: '#19533d' },
     ],

@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { KeyRound, LoaderCircle, ShieldCheck, Smartphone } from 'lucide-react';
+import { Spinner } from '@/components/spinner';
+import { KeyRound, LogOut, ShieldCheck, Smartphone } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 
-export function MfaGate({ onVerified, onCancel }: { onVerified: () => void | Promise<void>; onCancel?: () => void }) {
+export function MfaGate({ onVerified, onCancel, onSignOut }: { onVerified: () => void | Promise<void>; onCancel?: () => void; onSignOut?: () => void }) {
   const [factorId, setFactorId] = useState('');
   const [qrCode, setQrCode] = useState('');
   const [secret, setSecret] = useState('');
@@ -58,13 +59,13 @@ export function MfaGate({ onVerified, onCancel }: { onVerified: () => void | Pro
   return (
     <div className="mx-auto flex min-h-[70vh] w-full max-w-md items-center px-5 py-10">
       <section className="panel w-full p-6 sm:p-8" aria-labelledby="mfa-title">
-        <div className="empty-icon mb-5"><ShieldCheck className="size-5" /></div>
+        <div className="empty-icon mb-5"><ShieldCheck aria-hidden="true" className="size-5" /></div>
         <p className="eyebrow mb-2">{onCancel ? 'Segurança opcional' : 'Autenticador ativado'}</p>
         <h1 id="mfa-title" className="text-2xl font-semibold">Confirme que é você</h1>
         <p className="mt-3 text-sm leading-6 text-muted-foreground">Use um aplicativo autenticador para proteger os dados financeiros da sua casa.</p>
-        {loading ? <LoaderCircle className="mx-auto my-8 animate-spin text-primary" aria-label="Carregando" /> : !factorId ? (
+        {loading ? <Spinner className="mx-auto my-8  text-primary" label="Carregando…" /> : !factorId ? (
           <Button className="mt-6 w-full" onClick={error ? loadFactors : enroll} disabled={busy}>
-            {busy ? <LoaderCircle className="animate-spin" /> : <Smartphone />} {error ? 'Tentar novamente' : 'Configurar autenticador'}
+            {busy ? <Spinner /> : <Smartphone />} {error ? 'Tentar novamente' : 'Configurar autenticador'}
           </Button>
         ) : (
           <form className="mt-6 space-y-5" onSubmit={verify}>
@@ -77,11 +78,12 @@ export function MfaGate({ onVerified, onCancel }: { onVerified: () => void | Pro
               <input id="mfa-code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, ''))} placeholder="000000" className="text-center text-2xl tracking-[0.4em]" autoFocus />
             </label>
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-            <Button className="w-full" disabled={busy || !factorId}>{busy ? <LoaderCircle className="animate-spin" /> : <KeyRound />} Confirmar código</Button>
+            <Button className="w-full" disabled={busy || !factorId}>{busy ? <Spinner /> : <KeyRound />} Confirmar código</Button>
           </form>
         )}
         {error && !factorId && <p role="alert" className="mt-4 text-sm text-destructive">{error}</p>}
         {onCancel && <Button variant="ghost" className="mt-4 w-full" disabled={busy} onClick={onCancel}>Voltar ao perfil</Button>}
+        {onSignOut && <Button variant="ghost" className="mt-4 w-full" disabled={busy} onClick={onSignOut}><LogOut />Sair</Button>}
       </section>
     </div>
   );

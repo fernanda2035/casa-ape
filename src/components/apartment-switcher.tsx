@@ -1,6 +1,7 @@
 import { useState } from 'react';
+import { Spinner } from '@/components/spinner';
 import { useServerFn } from '@tanstack/react-start';
-import { LoaderCircle, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useCasa } from './app-shell';
 import { Button } from './ui/button';
 import { createApartment, deleteApartment, renameApartment } from '@/lib/casa.functions';
@@ -55,7 +56,7 @@ export function ApartmentManager({ onOpen }: { onOpen: (id: string | null) => vo
     void run(async () => { await remove({ data: { id: apartment.id } }); return null; });
   }
   return <div className="flex flex-wrap items-center gap-2">
-    <Button size="sm" disabled={busy} onClick={add}>{busy ? <LoaderCircle className="animate-spin" /> : <Plus />}Novo planejamento</Button>
+    <Button size="sm" disabled={busy} onClick={add}>{busy ? <Spinner /> : <Plus />}Novo planejamento</Button>
     {apartment && <Button size="sm" variant="outline" disabled={busy} onClick={edit}><Pencil />Renomear</Button>}
     {apartment && <Button size="sm" variant="outline" disabled={busy} onClick={drop}><Trash2 />Excluir</Button>}
     {error && <p role="alert" className="w-full text-sm text-destructive">{error}</p>}

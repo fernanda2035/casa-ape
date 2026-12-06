@@ -29,4 +29,15 @@ describe('Menu lateral com conta e dados simulados, sem acesso ao Cloud', () => 
     expect(screen.getByRole('button', { name: 'Esconder menu lateral' })).toHaveAttribute('aria-expanded', 'true');
     expect(field).toHaveValue('250');
   });
+  it('no celular, "Mais" abre Apê, Lista, Projetos, Perfil e casa e Sair', async () => {
+    render(<AppShell><p>Tela</p></AppShell>);
+    const more = await screen.findByRole('button', { name: 'Mais' });
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(more);
+    expect(more).toHaveAttribute('aria-expanded', 'true');
+    const menu = screen.getByRole('region', { name: 'Mais opções' });
+    for (const label of ['Apê', 'Lista da casa', 'Projetos', 'Perfil e casa', 'Sair']) expect(menu).toHaveTextContent(label);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+  });
 });

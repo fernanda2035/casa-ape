@@ -1,6 +1,7 @@
 import { useState } from 'react';
+import { Spinner } from '@/components/spinner';
 import { useServerFn } from '@tanstack/react-start';
-import { LoaderCircle, Save } from 'lucide-react';
+import { Save } from 'lucide-react';
 import { useCasa } from '@/components/app-shell';
 import { Button } from '@/components/ui/button';
 import { createInvestmentProject, editInvestmentProject } from '@/lib/workspace.functions';
@@ -33,6 +34,6 @@ export function InvestmentProjectForm({ project, onDone }: { project?: Row<'inve
     <label className="min-w-0">Meta (R$, opcional)<input inputMode="decimal" value={target} onChange={e => setTarget(e.target.value)} placeholder="0,00" /></label>
     <label className="min-w-0">Prazo (opcional)<input type="date" value={date} onChange={e => setDate(e.target.value)} /></label>
     {error && <p role="alert" className="text-sm text-destructive sm:col-span-2">{error}</p>}
-    <Button disabled={busy} className="sm:col-span-2">{busy ? <LoaderCircle className="animate-spin" /> : <Save />}{project ? 'Salvar projeto' : 'Criar investimento'}</Button>
+    <Button disabled={busy} className="sm:col-span-2">{busy ? <Spinner /> : <Save />}{project ? 'Salvar projeto' : 'Criar investimento'}</Button>
   </form>;
 }

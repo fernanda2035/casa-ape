@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { Spinner } from '@/components/spinner';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router';
-import { Building2, CalendarClock, ChartNoAxesCombined, Home, LoaderCircle, LogOut, Moon, PanelLeftClose, PanelLeftOpen, Plus, Sun, Wallet, Target } from 'lucide-react';
+import { Building2, CalendarClock, ChartNoAxesCombined, Ellipsis, Home, ListChecks, LogOut, Moon, PanelLeftClose, PanelLeftOpen, Plus, Sun, Wallet, Target, UserRound } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { getSnapshot } from '@/lib/casa.functions';
 import type { Row, Snapshot } from '@/lib/casa-types';
@@ -15,6 +16,8 @@ import { rememberScreen } from '@/lib/last-screen';
 import { forApartment, householdApartments, lastApartment, pickApartment, rememberApartment } from '@/lib/apartments';
 import { workspaceAreas } from '@/lib/workspace';
 import { EmptyState } from '@/components/empty-state';
+import { storageSet } from '@/lib/safe-storage';
+import { useIdleLogout } from '@/lib/use-idle-logout';
 
 const navItems = [
   { to: '/inicio', label: 'Início', icon: Home },
@@ -26,6 +29,11 @@ const navItems = [
   { to: '/previsao', label: 'Previsão', icon: ChartNoAxesCombined },
 ] as const;
 const titles: Record<string, string> = { '/inicio': 'Início', '/lancar': 'Novo lançamento', '/parcelas': 'Parcelas e planos', '/ape': 'O apê', '/previsao': 'Previsão financeira', '/casa': 'Perfil e casa', '/pessoal': 'Meus gastos', '/lista': 'Lista da casa', '/projetos': 'Meus projetos' };
+/** Title of the top bar, including routes with parameters. */
+export function screenTitle(pathname: string) {
+  if (pathname.startsWith('/investimentos/')) return 'Meu investimento';
+  return titles[pathname] || 'Casa & Apê';
+}
 
 type CasaContextValue = {
   /** Scoped to the chosen apartment: Início, Apê and Previsão all count the same plan. */
@@ -46,7 +54,7 @@ function ThemeToggle() {
   function toggle() {
     const next = !dark; setDark(next);
     document.documentElement.classList.toggle('dark', next);
-    localStorage.setItem('casa-theme', next ? 'dark' : 'light');
+    storageSet('local', 'casa-theme', next ? 'dark' : 'light');
   }
   return <Button variant="ghost" size="icon" onClick={toggle} aria-label={dark ? 'Usar tema claro' : 'Usar tema escuro'}>{dark ? <Sun /> : <Moon />}</Button>;
 }
@@ -77,13 +85,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     await navigate({ to: '/auth', replace: true });
   }, [navigate, queryClient]);
 
+  const idleSignOut = useCallback(() => { void signOut(); }, [signOut]);
+  const idle = useIdleLogout(idleSignOut);
+  const [moreOpen, setMoreOpen] = useState(false);
+  useEffect(() => { setMoreOpen(false); }, [pathname]);
   useEffect(() => {
-    let timer = 0;
-    const restart = () => { window.clearTimeout(timer); timer = window.setTimeout(() => { void signOut(); }, 15 * 60 * 1000); };
-    const events: (keyof WindowEventMap)[] = ['pointerdown', 'keydown', 'touchstart'];
-    events.forEach((event) => window.addEventListener(event, restart, { passive: true })); restart();
-    return () => { window.clearTimeout(timer); events.forEach((event) => window.removeEventListener(event, restart)); };
-  }, [signOut]);
+    if (!moreOpen) return;
+    const close = (event: KeyboardEvent) => { if (event.key === 'Escape') setMoreOpen(false); };
+    window.addEventListener('keydown', close);
+    return () => window.removeEventListener('keydown', close);
+  }, [moreOpen]);
+  const idleWarning = idle.warning && <div role="alertdialog" aria-labelledby="idle-title" aria-describedby="idle-text" className="fixed inset-x-4 bottom-24 z-50 mx-auto max-w-sm rounded-lg border bg-card p-4 shadow-lg md:bottom-6">
+    <h2 id="idle-title" className="font-semibold">Você ainda está aí?</h2>
+    <p id="idle-text" className="mt-1 text-sm text-muted-foreground">Por segurança, vamos sair da conta em 1 minuto sem atividade.</p>
+    <div className="mt-3 flex gap-2"><Button autoFocus onClick={idle.stay}>Continuar conectado</Button><Button variant="ghost" onClick={() => void signOut()}>Sair agora</Button></div>
+  </div>;
 
   const value = useMemo<CasaContextValue | null>(() => {
     const household = data?.households[0];
@@ -102,15 +118,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const shownApartment = value?.apartment?.id ?? null;
   useEffect(() => { if (userId && shownApartment) { setChosenApartment(shownApartment); rememberApartment(userId, shownApartment); } }, [userId, shownApartment]);
 
-  if (assuranceLoading || !userId) return <div className="flex min-h-screen items-center justify-center"><LoaderCircle className="animate-spin text-primary" aria-label="Carregando" /></div>;
-  if (required) return <MfaGate onVerified={async () => { await refreshAssurance(); }} />;
-  if (isLoading) return <div className="flex min-h-screen items-center justify-center"><LoaderCircle className="animate-spin text-primary" aria-label="Carregando dados" /></div>;
+  if (assuranceLoading || !userId) return <div className="flex min-h-screen items-center justify-center"><Spinner className="text-primary" label="Carregando…" /></div>;
+  if (required) return <>{idleWarning}<MfaGate onVerified={async () => { await refreshAssurance(); }} onSignOut={() => void signOut()} /></>;
+  if (isLoading) return <div className="flex min-h-screen items-center justify-center"><Spinner className="text-primary" label="Carregando dados…" /></div>;
   if (error) return <div className="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center px-6 text-center"><h1 className="text-xl font-semibold">Não foi possível abrir sua casa</h1><p className="mt-2 text-sm text-muted-foreground">Verifique sua conexão. Seus dados continuam protegidos.</p><Button className="mt-5" onClick={() => void refetch()}>Tentar novamente</Button></div>;
-  if (!value) return <Onboarding onDone={refetch} />;
+  if (!value) return <>{idleWarning}<Onboarding onDone={refetch} onSignOut={() => void signOut()} /></>;
 
   const areas = workspaceAreas(value.household);
   const visibleNav = navItems.filter(item => item.to !== '/ape' || areas.apartment);
-  const mobileNav = visibleNav.filter(item => item.to !== '/ape');
+  // The bottom bar keeps five shortcuts; Apê, Lista, Projetos, Perfil e casa and Sair live under "Mais".
+  const mobileNav = visibleNav.filter(item => item.to !== '/ape' && item.to !== '/projetos');
+  const moreItems = [
+    ...(areas.apartment ? [{ to: '/ape', label: 'Apê', icon: Building2 }] as const : []),
+    ...(areas.house ? [{ to: '/lista', label: 'Lista da casa', icon: ListChecks }] as const : []),
+    { to: '/projetos', label: 'Projetos', icon: Target },
+    { to: '/casa', label: 'Perfil e casa', icon: UserRound },
+  ] as const;
   const unavailable = (pathname === '/ape' && !areas.apartment) || (pathname === '/lista' && !areas.house);
 
   return <CasaContext.Provider value={value}>
@@ -119,18 +142,25 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <p className="eyebrow mb-3 px-3">Organização</p>
       <nav className="space-y-1" aria-label="Navegação principal">{visibleNav.map(({ to, label, icon: Icon }) => <Link key={to} to={to} className="nav-item" activeProps={{ className: 'active' }}><Icon className="size-[18px]" />{label}</Link>)}</nav>
       <div className="mt-auto space-y-3 border-t pt-4">
-        <Link to="/casa" className="nav-item" activeProps={{ className: 'active' }}><ProfileAvatar profile={value.profile} className="size-7" /><span className="min-w-0 flex-1 truncate">{value.profile?.full_name || 'Meu perfil'}</span></Link>
+        <Link to="/casa" className="nav-item" activeProps={{ className: 'active' }}><ProfileAvatar profile={value.profile} decorative className="size-7" /><span className="min-w-0 flex-1 truncate">{value.profile?.full_name || 'Meu perfil'}</span></Link>
         <div className="flex items-center justify-between px-2"><span className="inline-flex items-center gap-2 text-xs text-muted-foreground"><span className="status-dot" />{value.household.name}</span><Button variant="ghost" size="icon" onClick={() => void signOut()} aria-label="Sair da conta"><LogOut /></Button></div>
       </div>
     </aside>}
     <div className="app-main" data-sidebar-open={sidebarOpen}>
-      <header className="topbar"><div className="flex min-w-0 items-center gap-3"><TooltipProvider><Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon" className="hidden shrink-0 md:inline-flex" onClick={() => setSidebarOpen(open => !open)} aria-label={sidebarOpen ? 'Esconder menu lateral' : 'Mostrar menu lateral'} aria-expanded={sidebarOpen} aria-controls="app-sidebar">{sidebarOpen ? <PanelLeftClose /> : <PanelLeftOpen />}</Button></TooltipTrigger><TooltipContent side="bottom">{sidebarOpen ? 'Esconder menu lateral' : 'Mostrar menu lateral'}</TooltipContent></Tooltip></TooltipProvider><div className="min-w-0"><p className="eyebrow md:hidden">{value.household.name}</p><h1 className="mt-0.5 text-lg font-semibold">{titles[pathname] || 'Casa & Apê'}</h1></div></div><div className="flex items-center gap-1"><ThemeToggle /><Link to="/casa" className="md:hidden" aria-label="Abrir perfil e casa"><ProfileAvatar profile={value.profile} className="ml-1 size-9" /></Link></div></header>
-      <main className="page-content animate-in-soft">{unavailable ? <EmptyState icon={Target} title="Este projeto ainda não foi criado" description="" action={<Button asChild><Link to="/projetos"><Plus />Meus projetos</Link></Button>} /> : children}
+      <header className="topbar"><div className="flex min-w-0 items-center gap-3"><TooltipProvider><Tooltip><TooltipTrigger asChild><Button variant="ghost" size="icon" className="hidden shrink-0 md:inline-flex" onClick={() => setSidebarOpen(open => !open)} aria-label={sidebarOpen ? 'Esconder menu lateral' : 'Mostrar menu lateral'} aria-expanded={sidebarOpen} aria-controls="app-sidebar">{sidebarOpen ? <PanelLeftClose /> : <PanelLeftOpen />}</Button></TooltipTrigger><TooltipContent side="bottom">{sidebarOpen ? 'Esconder menu lateral' : 'Mostrar menu lateral'}</TooltipContent></Tooltip></TooltipProvider><div className="min-w-0"><p className="eyebrow md:hidden">{value.household.name}</p><h1 className="mt-0.5 text-lg font-semibold">{screenTitle(pathname)}</h1></div></div><div className="flex items-center gap-1"><ThemeToggle /><Link to="/casa" className="md:hidden" aria-label="Abrir perfil e casa"><ProfileAvatar profile={value.profile} decorative className="ml-1 size-9" /></Link></div></header>
+      <main className="page-content animate-in-soft">{unavailable ? <EmptyState icon={Target} title="Este projeto ainda não foi criado" action={<Button asChild><Link to="/projetos"><Plus />Meus projetos</Link></Button>} /> : children}
         <footer className="mt-10 border-t pt-4 text-center text-xs text-muted-foreground" aria-label="Autoria do app">
           Criado por <span className="font-display font-semibold text-foreground">Fernanda Siqueira</span>
         </footer>
       </main>
     </div>
-    <nav className="bottom-nav" aria-label="Navegação principal">{mobileNav.map(({ to, label, icon: Icon }) => <Link key={to} to={to} activeProps={{ className: 'active' }}><Icon className="size-5" />{label}</Link>)}</nav>
+    {idleWarning}
+    {moreOpen && <div id="more-menu" className="more-menu" role="region" aria-label="Mais opções">
+      <ul>{moreItems.map(({ to, label, icon: Icon }) => <li key={to}><Link to={to} className="nav-item" activeProps={{ className: 'active' }} onClick={() => setMoreOpen(false)}><Icon className="size-[18px]" />{label}</Link></li>)}
+        <li><button type="button" className="nav-item w-full" onClick={() => void signOut()}><LogOut className="size-[18px]" />Sair</button></li></ul>
+    </div>}
+    <nav className="bottom-nav" aria-label="Navegação principal">{mobileNav.map(({ to, label, icon: Icon }) => <Link key={to} to={to} activeProps={{ className: 'active' }}><Icon className="size-5" />{label}</Link>)}
+      <button type="button" aria-expanded={moreOpen} aria-controls="more-menu" onClick={() => setMoreOpen(open => !open)}><Ellipsis className="size-5" />Mais</button>
+    </nav>
   </CasaContext.Provider>;
 }

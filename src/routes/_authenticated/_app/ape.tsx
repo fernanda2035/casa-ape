@@ -14,6 +14,9 @@ import { formatDate, money, monthLabel, today } from '@/lib/casa-types';
 import { apartmentPayments, apartmentPlan } from '@/lib/apartment-calculations';
 import { ApartmentManager, ApartmentSwitcher } from '@/components/apartment-switcher';
 import { EmptyState } from '@/components/empty-state';
+import { arrowIndex, focusSibling } from '@/lib/roving';
+
+const apeTabs = [{ key: 'resumo', label: 'Resumo' }, { key: 'contrato', label: 'Configurar contrato' }] as const;
 
 export const Route = createFileRoute('/_authenticated/_app/ape')({
   head: () => ({ meta: [{ title: 'O apê | Casa & Apê' }, { name: 'description', content: 'Valores do apartamento, descontos, entrada, documentação e parcelas antes e após as chaves.' }, { property: 'og:title', content: 'O apê | Casa & Apê' }, { property: 'og:description', content: 'Planejamento de cada pagamento do apartamento.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' }] }),
@@ -56,7 +59,9 @@ function ApartmentPlan() {
   const next = bigPayment(payments, current);
   const days = next ? Math.round((Date.parse(`${next.date.slice(0, 10)}T12:00:00Z`) - Date.parse(`${current}T12:00:00Z`)) / 86400000) : 0;
   return <>
-    <div className="mb-5 flex gap-2" role="tablist" aria-label="Seções do apê"><Button role="tab" aria-selected={tab === 'resumo'} variant={tab === 'resumo' ? 'default' : 'outline'} onClick={() => setTab('resumo')}>Resumo</Button><Button role="tab" aria-selected={tab === 'contrato'} variant={tab === 'contrato' ? 'default' : 'outline'} onClick={() => setTab('contrato')}>Configurar contrato</Button></div>
+    <div className="mb-5 flex gap-2" role="tablist" aria-label="Seções do apê">{apeTabs.map((item, index) => <Button key={item.key} id={`ape-tab-${item.key}`} role="tab" aria-selected={tab === item.key} aria-controls="ape-panel" tabIndex={tab === item.key ? 0 : -1} variant={tab === item.key ? 'default' : 'outline'} onClick={() => setTab(item.key)}
+      onKeyDown={(event) => { const next = arrowIndex(event.key, index, apeTabs.length); if (next === null) return; event.preventDefault(); setTab(apeTabs[next]!.key); focusSibling(event.currentTarget, 'tab', next); }}>{item.label}</Button>)}</div>
+    <div id="ape-panel" role="tabpanel" aria-labelledby={`ape-tab-${tab}`}>
     {tab === 'resumo' && !contract ? <>
     <section className="panel flex flex-col items-start gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex items-start gap-3"><FileText className="mt-0.5 size-5 shrink-0 text-primary" /><p className="font-medium">Cadastre o contrato do seu apê para ver a linha do tempo e as parcelas</p></div>
@@ -76,5 +81,6 @@ function ApartmentPlan() {
     <ApartmentEditor view="details" extraCards={[{ label: 'Último pagamento da meta', value: deadline ? monthLabel(deadline) : '—', note: monthsLeft ? `${monthsLeft} meses · cenário ${plan?.scenario ?? 'original'}` : undefined }]} />
     <ApartmentPayments />
     </> : <ApartmentEditor view="form" />}
+    </div>
   </>;
 }

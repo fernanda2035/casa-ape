@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { LoaderCircle, ShieldCheck, ShieldOff } from 'lucide-react';
+import { Spinner } from '@/components/spinner';
+import { ShieldCheck, ShieldOff } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { MfaGate } from '@/components/mfa-gate';
@@ -26,7 +27,7 @@ export function AuthenticatorSettings() {
       const { error: cause } = await supabase.auth.mfa.unenroll({ factorId });
       if (cause) throw cause;
       await refresh();
-    } catch { setError('Não foi possível desativar. Confirme seu código e tente novamente.'); }
+    } catch { setError('Não foi possível desativar o autenticador agora. Verifique sua conexão e tente novamente.'); }
     finally { setLoading(false); }
   }
   if (configuring) return <MfaGate onCancel={() => setConfiguring(false)} onVerified={async () => { setConfiguring(false); await refresh(); }} />;
@@ -35,7 +36,7 @@ export function AuthenticatorSettings() {
     <p className="mt-2 text-sm text-muted-foreground">Autenticador: {loading ? 'consultando…' : factorId ? 'ativado' : 'não ativado (opcional)'}</p>
     {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
     <div className="mt-4 flex flex-wrap gap-3">
-      <Button variant="outline" disabled={loading} onClick={() => error ? void refresh() : factorId ? void disable() : setConfiguring(true)}>{loading ? <LoaderCircle className="animate-spin" /> : factorId ? <ShieldOff /> : <ShieldCheck />}{error ? 'Tentar novamente' : factorId ? 'Desativar autenticador' : 'Ativar autenticador'}</Button>
+      <Button variant="outline" disabled={loading} onClick={() => error ? void refresh() : factorId ? void disable() : setConfiguring(true)}>{loading ? <Spinner /> : factorId ? <ShieldOff /> : <ShieldCheck />}{error ? 'Tentar novamente' : factorId ? 'Desativar autenticador' : 'Ativar autenticador'}</Button>
     </div>
   </section>;
 }

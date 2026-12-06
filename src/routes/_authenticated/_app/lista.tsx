@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { Spinner } from '@/components/spinner';
 import { createFileRoute } from '@tanstack/react-router';
 import { useServerFn } from '@tanstack/react-start';
-import { Check, ExternalLink, LoaderCircle, Pencil, Plus, Save, Trash2, X } from 'lucide-react';
+import { Check, ExternalLink, Pencil, Plus, Save, Trash2, X } from 'lucide-react';
 import { useCasa } from '@/components/app-shell';
 import { PageHeader } from '@/components/page-header';
 import { Button } from '@/components/ui/button';
@@ -32,10 +33,18 @@ function safeLink(link: string | null | undefined): string | null {
   }
 }
 
+/** Cents as the text of a money field: 1234 → "12,34". */
+function centsText(cents: number) {
+  return (cents / 100).toFixed(2).replace('.', ',');
+}
+
 function Lista() {
   const { snapshot, household, apartment, refresh, role } = useCasa();
   const saveSaved = useServerFn(setHomeListSaved);
-  const [savedText, setSavedText] = useState(((household.home_list_saved_cents ?? 0) / 100).toFixed(2).replace('.', ','));
+  const savedCents = household.home_list_saved_cents ?? 0;
+  const [savedText, setSavedText] = useState(centsText(savedCents));
+  // Follow refresh: when the saved total changes (here or in another session), show the new value.
+  useEffect(() => { setSavedText(centsText(savedCents)); }, [savedCents]);
   const [storeFilter, setStoreFilter] = useState('');
   const items = snapshot.home_items;
   const save = useServerFn(saveHomeItem);
@@ -79,7 +88,7 @@ function Lista() {
     <label className="flex min-h-11 flex-row items-center gap-2 self-end"><input name="bought" type="checkbox" className="size-4" defaultChecked={item?.bought ?? false} />Comprado</label>
     <label>Valor pago (R$)<input name="paid" inputMode="decimal" defaultValue={item?.paid_cents != null ? (item.paid_cents / 100).toFixed(2).replace('.', ',') : ''} placeholder="Se já comprou" /></label>
     <label className="sm:col-span-2">Observação<input name="notes" defaultValue={item?.notes ?? ''} maxLength={300} placeholder="Modelo, cor, medida…" /></label>
-    <div className="flex items-end gap-2"><Button disabled={busy}>{busy ? <LoaderCircle className="animate-spin" /> : <Check />}Salvar</Button><Button type="button" variant="ghost" onClick={() => setEditing(null)}><X />Cancelar</Button></div>
+    <div className="flex items-end gap-2"><Button disabled={busy}>{busy ? <Spinner /> : <Check />}Salvar</Button><Button type="button" variant="ghost" onClick={() => setEditing(null)}><X />Cancelar</Button></div>
   </form>;
 
   return <>
@@ -99,23 +108,23 @@ function Lista() {
       <label className="flex-row items-center gap-2">Guardar para os itens até a prioridade<select value={upTo} onChange={(event) => setUpTo(Number(event.target.value))} className="w-auto">{[1, 2, 3].map((p) => <option key={p} value={p}>{p}</option>)}</select></label>
       <p className="text-sm">Meta <strong>{money(summary.goal)}</strong> · falta juntar <strong>{money(summary.missing)}</strong> · guardar <strong className="text-primary">{money(summary.perMonth)}/mês</strong> {keys ? `por ${monthsLeft} meses até as chaves` : '(defina a entrega das chaves no Apê)'}</p>
     </section>
-    <div className="mt-6 flex flex-wrap items-center gap-2">
-      {(['falta', 'comprados', 'todos'] as const).map((f) => <Button key={f} size="sm" variant={filter === f ? 'default' : 'outline'} onClick={() => setFilter(f)}>{f === 'falta' ? 'Falta comprar' : f === 'comprados' ? 'Comprados / já tenho' : 'Todos'}</Button>)}
+    <div className="mt-6 flex flex-wrap items-center gap-2" role="group" aria-label="Filtros da lista">
+      {(['falta', 'comprados', 'todos'] as const).map((f) => <Button key={f} size="sm" variant={filter === f ? 'default' : 'outline'} aria-pressed={filter === f} onClick={() => setFilter(f)}>{f === 'falta' ? 'Falta comprar' : f === 'comprados' ? 'Comprados / já tenho' : 'Todos'}</Button>)}
       <select aria-label="Categoria" value={category} onChange={(event) => setCategory(event.target.value)} className="w-auto"><option value="">Todas as categorias</option>{categories.map((c) => <option key={c} value={c}>{c}</option>)}</select>
       {stores.length > 0 && <select aria-label="Loja" value={storeFilter} onChange={(event) => setStoreFilter(event.target.value)} className="w-auto"><option value="">Todas as lojas</option>{stores.map((s) => <option key={s} value={s}>{s}</option>)}</select>}
-      <Button size="sm" variant="outline" className="ml-auto" onClick={() => setEditing('new')}><Plus />Adicionar item</Button>
+      <Button size="sm" variant="outline" className="ml-auto" aria-expanded={editing === 'new'} aria-controls="new-home-item" onClick={() => setEditing(editing === 'new' ? null : 'new')}><Plus />Adicionar item</Button>
     </div>
     {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
-    {editing === 'new' && <div className="mt-3">{form(null)}</div>}
+    {editing === 'new' && <div id="new-home-item" className="mt-3">{form(null)}</div>}
     <ul className="mt-4 divide-y rounded-lg border">{visible.map((item) => editing !== 'new' && editing?.id === item.id ? <li key={item.id} className="p-2">{form(item)}</li> :
       <li key={item.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 p-3 sm:flex">
         <div className="min-w-0 sm:flex-1"><p className={`truncate font-medium ${item.bought || item.have ? 'text-muted-foreground line-through' : ''}`}>{item.name}</p><p className="text-xs text-muted-foreground">{item.quantity > 1 ? `${item.quantity}× · ` : ''}{item.category} · prioridade {item.priority}{item.store ? ` · ${item.store}` : ''}{item.notes ? ` · ${item.notes}` : ''}</p>{safeLink(item.link) && <a href={safeLink(item.link)!} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs text-primary underline-offset-2 hover:underline">Ver produto<ExternalLink className="size-3" /></a>}</div>
-        <span className="shrink-0 tabular-nums">{money(item.bought && item.paid_cents !== null ? item.paid_cents : itemCost(item))}{!item.estimated_cents && !item.bought ? <span className="block text-[10px] text-warning">sem valor previsto</span> : null}</span>
+        <span className="shrink-0 tabular-nums">{money(item.bought && item.paid_cents !== null ? item.paid_cents : itemCost(item))}{!item.estimated_cents && !item.bought ? <span className="block text-xs text-warning">sem valor previsto</span> : null}</span>
         <div className="col-span-2 flex shrink-0 flex-wrap gap-1">
-          <Button size="sm" variant={item.bought ? 'default' : 'outline'} disabled={busy} onClick={() => run(() => save({ data: { ...base(item), bought: !item.bought, paid_cents: item.bought ? null : item.paid_cents } }))}>{item.bought ? 'Comprado' : 'Marcar comprado'}</Button>
-          <Button size="sm" variant={item.have ? 'default' : 'ghost'} disabled={busy} onClick={() => run(() => save({ data: { ...base(item), have: !item.have } }))}>Já tenho</Button>
-          <Button size="icon" variant="ghost" aria-label={`Editar ${item.name}`} onClick={() => setEditing(item)}><Pencil /></Button>
-          <Button size="icon" variant="ghost" aria-label={`Remover ${item.name}`} disabled={busy} onClick={() => { if (confirm(`Remover ${item.name}?`)) void run(() => remove({ data: { id: item.id } })); }}><Trash2 /></Button>
+          <Button size="sm" variant={item.bought ? 'default' : 'outline'} aria-pressed={item.bought} aria-label={`Comprado – ${item.name}`} disabled={busy} onClick={() => run(() => save({ data: { ...base(item), bought: !item.bought, paid_cents: item.bought ? null : item.paid_cents } }))}>{item.bought ? 'Comprado' : 'Marcar comprado'}</Button>
+          <Button size="sm" variant={item.have ? 'default' : 'ghost'} aria-pressed={item.have} aria-label={`Já tenho – ${item.name}`} disabled={busy} onClick={() => run(() => save({ data: { ...base(item), have: !item.have } }))}>Já tenho</Button>
+          <Button size="icon" variant="ghost" aria-label={`Editar – ${item.name}`} onClick={() => setEditing(item)}><Pencil /></Button>
+          <Button size="icon" variant="ghost" aria-label={`Remover – ${item.name}`} disabled={busy} onClick={() => { if (confirm(`Remover ${item.name}?`)) void run(() => remove({ data: { id: item.id } })); }}><Trash2 /></Button>
         </div>
       </li>)}
       {!visible.length && <li className="p-6 text-center text-sm text-muted-foreground">Nada aqui por enquanto.</li>}

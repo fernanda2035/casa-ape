@@ -1,6 +1,7 @@
 import { useState } from 'react';
+import { Spinner } from '@/components/spinner';
 import { createFileRoute } from '@tanstack/react-router';
-import { Save, LoaderCircle, Copy, Share2, KeyRound } from 'lucide-react';
+import { Save, Copy, Share2, KeyRound } from 'lucide-react';
 import { createInviteCode, setOpeningBalance } from '@/lib/casa.functions';
 import { useServerFn } from '@tanstack/react-start';
 import { money } from '@/lib/casa-types';
@@ -38,14 +39,14 @@ function Casa() {
     finally { setBusy(false); }
   }
   return <div className="max-w-xl">
-    <div className="mb-6 flex min-w-0 items-center gap-4"><ProfileAvatar profile={profile} className="size-16 shrink-0" /><div className="min-w-0"><h2 className="break-words text-2xl font-semibold">{profile?.full_name || 'Meu perfil'}</h2><p className="text-sm text-muted-foreground">{areas.house ? `${household.name} · ${roleLabel(role)}` : 'Meu espaço pessoal'}</p></div></div>
+    <div className="mb-6 flex min-w-0 items-center gap-4"><ProfileAvatar profile={profile} decorative className="size-16 shrink-0" /><div className="min-w-0"><h2 className="break-words text-2xl font-semibold">{profile?.full_name || 'Meu perfil'}</h2><p className="text-sm text-muted-foreground">{areas.house ? `${household.name} · ${roleLabel(role)}` : 'Meu espaço pessoal'}</p></div></div>
     <form onSubmit={save} className="space-y-5">
       <label>Nome<input value={name} onChange={(event) => setName(event.target.value)} required maxLength={80} autoComplete="name" /></label>
       <label>Como prefere que a gente se refira a você?<select value={pronoun} onChange={(event) => setPronoun(asPronoun(event.target.value))}>{pronouns.map((p) => <option key={p} value={p}>{pronounLabels[p]}</option>)}</select></label>
       <label>E-mail<input value={profile?.email || ''} type="email" readOnly /></label>
       {areas.house && <label>Papel<input value={roleLabel(role)} readOnly /></label>}
       {message && <p role="status" className="text-sm text-muted-foreground">{message}</p>}
-      <Button disabled={busy}>{busy ? <LoaderCircle className="animate-spin" /> : <Save />}Salvar perfil</Button>
+      <Button disabled={busy}>{busy ? <Spinner /> : <Save />}Salvar perfil</Button>
     </form>
     <Button asChild variant="outline" className="mt-5"><Link to="/projetos">Meus projetos</Link></Button>
     {areas.house && <HouseholdProfiles profiles={householdProfiles(snapshot, household.id, userId)} houseName={household.name} />}
@@ -67,17 +68,28 @@ function InviteCode({ householdId }: { householdId: string }) {
     finally { setBusy(false); }
   }
   const text = `Entre na casa no Casa & Apê com o código ${code} (vale por 7 dias).`;
+  const [copying, setCopying] = useState(false);
   async function share() {
-    try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); setNote('Mensagem copiada.'); } } catch { /* Compartilhamento cancelado. */ }
+    try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); setNote('Mensagem copiada.'); } }
+    catch (cause) { if (!(cause instanceof DOMException && cause.name === 'AbortError')) setNote('Não foi possível enviar nem copiar. Copie o código manualmente.'); }
+  }
+  async function copy() {
+    setCopying(true); setNote('');
+    try {
+      if (!navigator.clipboard) throw new Error('sem área de transferência');
+      await navigator.clipboard.writeText(code);
+      setNote('Código copiado.');
+    } catch { setNote('Não foi possível copiar. Selecione o código acima e copie manualmente.'); }
+    finally { setCopying(false); }
   }
   return <section className="panel mt-8 p-5">
     <h3 className="panel-title">Convidar para a casa</h3>
     <p className="mt-1 text-sm text-muted-foreground">Gere um código e envie para quem vai fazer parte. Cada código vale por 7 dias e para uma pessoa, que entra como membro da casa.</p>
-    {code && <p className="mt-4 rounded-md bg-muted p-4 text-center font-mono text-2xl font-bold tracking-widest" aria-label="Código de convite">{code}</p>}
+    {code && <p className="mt-4 rounded-md bg-muted p-4 text-center font-mono text-2xl font-bold tracking-widest" role="group" aria-label="Código de convite">{code}</p>}
     {note && <p role="status" className="mt-3 text-sm text-muted-foreground">{note}</p>}
     <div className="mt-4 flex flex-wrap gap-2">
-      <Button type="button" variant={code ? 'outline' : 'default'} disabled={busy} onClick={() => void generate()}>{busy ? <LoaderCircle className="animate-spin" /> : <KeyRound />}{code ? 'Gerar outro código' : 'Gerar código'}</Button>
-      {code && <><Button type="button" onClick={() => void share()}><Share2 />Enviar</Button><Button type="button" variant="outline" onClick={() => { void navigator.clipboard.writeText(code).then(() => setNote('Código copiado.')); }}><Copy />Copiar</Button></>}
+      <Button type="button" variant={code ? 'outline' : 'default'} disabled={busy} onClick={() => void generate()}>{busy ? <Spinner /> : <KeyRound />}{code ? 'Gerar outro código' : 'Gerar código'}</Button>
+      {code && <><Button type="button" onClick={() => void share()}><Share2 />Enviar</Button><Button type="button" variant="outline" disabled={copying} onClick={() => void copy()}>{copying ? <Spinner label="Copiando…" /> : <Copy />}Copiar</Button></>}
     </div>
   </section>;
 }
@@ -101,7 +113,7 @@ function OpeningBalance() {
   return <section className="panel mt-8 p-5">
     <h3 className="panel-title">Saldo inicial</h3>
     <p className="mt-1 text-sm text-muted-foreground">Quanto havia em conta (ou de dívida) antes dos lançamentos. Todo saldo acumulado do app começa daqui. Use sinal de menos para dívida.</p>
-    {role === 'owner' ? <form onSubmit={submit} className="mt-4 flex flex-wrap items-end gap-3"><label className="min-w-48">Saldo inicial (R$)<input inputMode="decimal" value={value} onChange={(event) => setValue(event.target.value)} placeholder="0,00" /></label><Button disabled={busy}>{busy ? <LoaderCircle className="animate-spin" /> : <Save />}Salvar</Button></form> : <p className="mt-4 font-semibold">{money(current)}</p>}
+    {role === 'owner' ? <form onSubmit={submit} className="mt-4 flex flex-wrap items-end gap-3"><label className="min-w-48">Saldo inicial (R$)<input inputMode="decimal" value={value} onChange={(event) => setValue(event.target.value)} placeholder="0,00" /></label><Button disabled={busy}>{busy ? <Spinner /> : <Save />}Salvar</Button></form> : <p className="mt-4 font-semibold">{money(current)}</p>}
     {message && <p role="status" className="mt-3 text-sm">{message}</p>}
   </section>;
 }
@@ -127,6 +139,6 @@ function PasswordChange() {
     <label>Nova senha<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" required minLength={8} /></label>
     <label>Repita a nova senha<input type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} autoComplete="new-password" required minLength={8} /></label>
     {note && <p role="status" className="text-sm text-muted-foreground">{note}</p>}
-    <Button disabled={busy}>{busy ? <LoaderCircle className="animate-spin" /> : <KeyRound />}Salvar nova senha</Button>
+    <Button disabled={busy}>{busy ? <Spinner /> : <KeyRound />}Salvar nova senha</Button>
   </form>;
 }

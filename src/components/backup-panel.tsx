@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { Download, FileJson, FileSpreadsheet, LoaderCircle, ShieldCheck, Upload, X } from 'lucide-react';
+import { Spinner } from '@/components/spinner';
+import { Download, FileJson, FileSpreadsheet, ShieldCheck, Upload, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { formatDate, money } from '@/lib/casa-types';
 import { backupTables, backupCounts, otherResponsibleCount, hasFinancialData, MAX_BACKUP_BYTES, type Backup, type BackupTable } from '@/lib/backup-schema';
@@ -79,7 +80,7 @@ export function BackupPanel({ isOwner, householdName, readBackup, importData, on
       {isOwner && <><input ref={fileInput} type="file" accept=".json,application/json" className="hidden" aria-label="Arquivo de backup" onChange={event => void selectFile(event)} /><Button type="button" variant="outline" disabled={busy} onClick={() => fileInput.current?.click()}><Upload />Importar backup</Button></>}
     </div>
     {!isOwner && <p className="mt-3 text-sm text-muted-foreground">Só a pessoa responsável pela casa pode importar ou substituir os dados.</p>}
-    {busy && <p role="status" className="mt-4 flex items-center gap-2 text-sm"><LoaderCircle className="size-4 animate-spin" />Aguarde…</p>}
+    {busy && <p role="status" className="mt-4 flex items-center gap-2 text-sm"><Spinner className="size-4" />Aguarde…</p>}
     {preparedExport && <div className="mt-4 flex flex-wrap items-center gap-3"><Button type="button" disabled={busy} onClick={downloadExport}><Download />Baixar {preparedExport.format === 'json' ? 'JSON' : 'CSV'}</Button><span className="text-xs text-muted-foreground">{formatDate(preparedExport.backup.exported_at.slice(0, 10))}</span></div>}
     {pending && counts && <div className="mt-6 space-y-4 border-t pt-5">
       <div className="flex items-center justify-between gap-2"><h4 className="font-semibold">Prévia da importação</h4><Button type="button" variant="ghost" size="icon" aria-label="Cancelar importação" disabled={busy} onClick={cancel}><X /></Button></div>

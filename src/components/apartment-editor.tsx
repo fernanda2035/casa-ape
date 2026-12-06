@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
+import { Spinner } from '@/components/spinner';
 import { useServerFn } from '@tanstack/react-start';
-import { LoaderCircle, Plus, Save, Trash2 } from 'lucide-react';
+import { Plus, Save, Trash2 } from 'lucide-react';
 import { useCasa } from './app-shell';
 import { apartmentPlan } from '@/lib/apartment-calculations';
 import { Button } from './ui/button';
@@ -152,7 +153,7 @@ export function ApartmentEditor({ view, extraCards }: { view: 'details' | 'form'
           <Button type="button" variant="outline" size="sm" onClick={() => setExtras([...extras, { id: newContractItemId(), name: '', amount: '0,00', date: preview.keys }])}><Plus />Adicionar custo</Button></div></div>
         <div><h3 className="mb-3 text-sm font-semibold">Meta</h3><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"><label>Guardado hoje (R$)<input inputMode="decimal" value={saved} onChange={(event) => setSaved(event.target.value)} required /></label><label>Descontos negociados (R$)<input inputMode="decimal" value={discount} onChange={(event) => setDiscount(event.target.value)} required /></label></div></div>
       </fieldset>
-      {owner && <div className="mt-5">{(error || previewError) && <p role="alert" className="mb-3 text-sm text-destructive">{error || previewError}</p>}{message && <p role="status" className="mb-3 text-sm text-success">{message}</p>}<Button disabled={busy}>{busy ? <LoaderCircle className="animate-spin" /> : <Save />}Salvar contrato e atualizar parcelas</Button></div>}
+      {owner && <div className="mt-5">{(error || previewError) && <p role="alert" className="mb-3 text-sm text-destructive">{error || previewError}</p>}{message && <p role="status" className="mb-3 text-sm text-success">{message}</p>}<Button disabled={busy}>{busy ? <Spinner /> : <Save />}Salvar contrato e atualizar parcelas</Button></div>}
     </form>
   </section>;
 }

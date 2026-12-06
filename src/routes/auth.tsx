@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
+import { storageSet } from '@/lib/safe-storage';
+import { Spinner } from '@/components/spinner';
 import { pronounLabels, pronouns, type Pronoun } from '@/lib/people';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
-import { ArrowLeft, Home, LoaderCircle, LockKeyhole, Mail, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Home, LockKeyhole, Mail, ShieldCheck } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { requiresAuthenticator } from '@/lib/auth-policy';
 import { MfaGate } from '@/components/mfa-gate';
@@ -12,15 +14,18 @@ import { getRememberMe, setRememberMe } from '@/lib/remember-me';
 const LAST_EMAIL_KEY = 'casa-last-email';
 
 export const Route = createFileRoute('/auth')({
-  validateSearch: (search: Record<string, unknown>): { convite?: string } => typeof search['convite'] === 'string' ? { convite: search['convite'] } : {},
+  validateSearch: (search: Record<string, unknown>): { convite?: string; modo?: 'cadastro' } => ({
+    ...(typeof search['convite'] === 'string' ? { convite: search['convite'] } : {}),
+    ...(search['modo'] === 'cadastro' ? { modo: 'cadastro' as const } : {}),
+  }),
   head: () => ({ meta: [{ title: 'Entrar | Casa & Apê' }, { name: 'description', content: 'Acesse o controle financeiro da sua casa com senha e autenticador opcional.' }, { property: 'og:title', content: 'Entrar | Casa & Apê' }, { property: 'og:description', content: 'Acesso protegido ao controle financeiro da casa.' }, { property: 'og:type', content: 'website' }, { name: 'twitter:card', content: 'summary' }] }),
   component: AuthPage,
 });
 
 function AuthPage() {
   const navigate = useNavigate();
-  const { convite } = Route.useSearch();
-  const [mode, setMode] = useState<'signin' | 'signup' | 'forgot'>('signin');
+  const { convite, modo } = Route.useSearch();
+  const [mode, setMode] = useState<'signin' | 'signup' | 'forgot'>(modo === 'cadastro' ? 'signup' : 'signin');
   const [name, setName] = useState('');
   const [pronoun, setPronoun] = useState<Pronoun>('neutro');
   const [email, setEmail] = useState('');
@@ -40,7 +45,7 @@ function AuthPage() {
   function forgetEmail() { try { localStorage.removeItem(LAST_EMAIL_KEY); } catch { /* Optional convenience. */ } setRemembered(''); setEmail(''); }
 
   useEffect(() => {
-    if (convite) sessionStorage.setItem('casa_invite', convite);
+    if (convite) storageSet('session', 'casa_invite', convite);
     void supabase.auth.getUser().then(async ({ data }) => {
       if (data.user) {
         const { data: assurance } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
@@ -77,7 +82,7 @@ function AuthPage() {
     await supabase.auth.signOut(); setMfa(false); setMode('signin'); setPassword('');
   }
 
-  if (checking) return <div className="flex min-h-screen items-center justify-center"><LoaderCircle className="animate-spin text-primary" aria-label="Carregando" /></div>;
+  if (checking) return <div className="flex min-h-screen items-center justify-center"><Spinner className="text-primary" label="Carregando…" /></div>;
   if (mfa) return <><MfaGate onVerified={() => navigate({ to: '/inicio', replace: true })} /><div className="fixed bottom-5 left-1/2 -translate-x-1/2"><Button variant="ghost" onClick={() => void switchAccount()}>Entrar com outra conta</Button></div></>;
 
   return <main className="grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
@@ -102,7 +107,7 @@ function AuthPage() {
           {mode === 'signin' && <label className="flex min-h-11 flex-row items-center gap-2 text-sm font-normal"><input type="checkbox" className="size-4" checked={keepSignedIn} onChange={(event) => setKeepSignedIn(event.target.checked)} />Lembrar de mim neste aparelho</label>}
           {error && <p role="alert" className="rounded-md bg-rose-soft p-3 text-sm text-destructive">{error}</p>}
           {message && <p role="status" className="rounded-md bg-accent p-3 text-sm text-accent-foreground">{message}</p>}
-          <Button className="w-full" size="lg" disabled={busy}>{busy && <LoaderCircle className="animate-spin" />}{mode === 'signup' ? 'Criar conta' : mode === 'forgot' ? 'Enviar link' : 'Entrar com segurança'}</Button>
+          <Button className="w-full" size="lg" disabled={busy}>{busy && <Spinner />}{mode === 'signup' ? 'Criar conta' : mode === 'forgot' ? 'Enviar link' : 'Entrar com segurança'}</Button>
         </form>
         <div className="mt-5 text-center text-sm">
           {mode === 'signin' && <button className="min-h-11 text-primary" onClick={() => { setMode('forgot'); setError(''); setMessage(''); }}>Esqueci minha senha</button>}

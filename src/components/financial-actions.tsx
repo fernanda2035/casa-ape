@@ -1,7 +1,9 @@
 import { useState } from 'react';
+import { Spinner } from '@/components/spinner';
 import { useServerFn } from '@tanstack/react-start';
-import { Banknote, CircleStop, LoaderCircle, Pencil, Save, Undo2 } from 'lucide-react';
+import { Banknote, CircleStop, Pencil, Save, Undo2 } from 'lucide-react';
 import { useCasa } from './app-shell';
+import { workspaceAreas } from '@/lib/workspace';
 import { Button } from './ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog';
 import { deleteFinancialPlan, editFinancialPlan, editTransaction, recordPayment, undoPayment } from '@/lib/payments.functions';
@@ -13,7 +15,9 @@ import { transactionRemaining, type PaymentTarget } from '@/lib/payment-calculat
 const valueText = (cents: number) => (cents / 100).toFixed(2).replace('.', ',');
 
 export function TransactionEdit({ item }: { item: Row<'transactions'> }) {
-  const { snapshot, refresh } = useCasa();
+  const { snapshot, refresh, household } = useCasa();
+  // Like Lançar: "Casa" only when the house area is on (an entry already in the house keeps it).
+  const houseScope = workspaceAreas(household).house;
   const save = useServerFn(editTransaction);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -28,16 +32,16 @@ export function TransactionEdit({ item }: { item: Row<'transactions'> }) {
     finally { setBusy(false); }
   }
   return <Dialog open={open} onOpenChange={(value) => { if (!busy) { setOpen(value); setError(''); } }}>
-    <Button variant="ghost" size="icon" title="Editar lançamento" aria-label={`Editar ${item.description}`} onClick={() => setOpen(true)}><Pencil /></Button>
+    <Button variant="ghost" size="icon" title="Editar lançamento" aria-label={`Editar ${item.description}`} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}><Pencil /></Button>
     <DialogContent className="max-h-[90dvh] overflow-y-auto"><DialogHeader><DialogTitle>Editar lançamento</DialogTitle><DialogDescription>{item.description}{item.installment_total > 1 ? ` · Parcela ${item.installment_no}/${item.installment_total}` : ''}</DialogDescription></DialogHeader>
       <form onSubmit={submit} className="grid gap-4">
         <label>Nome<input name="description" required maxLength={200} defaultValue={item.description} /></label>
         <label>Valor deste lançamento (R$)<input name="amount" inputMode="decimal" required defaultValue={valueText(item.amount_cents)} /></label>
         <label>Categoria<select name="category" defaultValue={item.category_id}>{snapshot.categories.filter((category) => category.kind === kind).map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
         <label>Data<input name="date" type="date" required defaultValue={item.date} /></label>
-        <label>Escopo<select name="scope" defaultValue={item.scope}><option value="personal">Pessoal</option><option value="house">Casa</option></select></label>
+        <label>Escopo<select name="scope" defaultValue={item.scope}><option value="personal">Pessoal</option>{(houseScope || item.scope === 'house') && <option value="house">Casa</option>}</select></label>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        <Button disabled={busy}>{busy ? <LoaderCircle className="animate-spin" /> : <Save />}Salvar alterações</Button>
+        <Button disabled={busy}>{busy ? <Spinner /> : <Save />}Salvar alterações</Button>
       </form>
     </DialogContent>
   </Dialog>;
@@ -57,7 +61,7 @@ export function PlanEnd({ item }: { item: Row<'plans'> }) {
     finally { setBusy(false); }
   }
   return <>
-    <Button variant="ghost" size="icon" title="Encerrar plano" aria-label={`Encerrar plano ${item.name}`} disabled={busy} onClick={() => void run()}>{busy ? <LoaderCircle className="animate-spin" /> : <CircleStop />}</Button>
+    <Button variant="ghost" size="icon" title="Encerrar plano" aria-label={`Encerrar plano ${item.name}`} disabled={busy} onClick={() => void run()}>{busy ? <Spinner /> : <CircleStop />}</Button>
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
   </>;
 }
@@ -78,7 +82,7 @@ export function PlanEdit({ item }: { item: Row<'plans'> }) {
     finally { setBusy(false); }
   }
   return <Dialog open={open} onOpenChange={(value) => { if (!busy) { setOpen(value); setError(''); } }}>
-    <Button variant="ghost" size="icon" title="Editar plano" aria-label={`Editar plano ${item.name}`} onClick={() => setOpen(true)}><Pencil /></Button>
+    <Button variant="ghost" size="icon" title="Editar plano" aria-label={`Editar plano ${item.name}`} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}><Pencil /></Button>
     <DialogContent className="max-h-[90dvh] overflow-y-auto"><DialogHeader><DialogTitle>Editar plano</DialogTitle><DialogDescription>{item.name}</DialogDescription></DialogHeader>
       <form onSubmit={submit} className="grid gap-4">
         <label>Nome<input name="name" required maxLength={160} defaultValue={item.name} /></label>
@@ -87,7 +91,7 @@ export function PlanEdit({ item }: { item: Row<'plans'> }) {
         <label>Quantidade de parcelas<input name="qty" type="number" min={1} max={600} defaultValue={item.qty ?? ''} placeholder="Recorrente sem fim" /></label>
         <label>Mês inicial<input name="month" type="month" required defaultValue={item.start_month.slice(0, 7)} /></label>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        <Button disabled={busy}>{busy ? <LoaderCircle className="animate-spin" /> : <Save />}Salvar plano</Button>
+        <Button disabled={busy}>{busy ? <Spinner /> : <Save />}Salvar plano</Button>
       </form>
     </DialogContent>
   </Dialog>;
@@ -109,14 +113,14 @@ export function AdvancePayment({ target, name, remaining }: { target: PaymentTar
     finally { setBusy(false); }
   }
   return <Dialog open={open} onOpenChange={(value) => { if (!busy) { setOpen(value); setError(''); } }}>
-    <Button type="button" variant="outline" size="sm" disabled={remaining <= 0} aria-label={`Antecipar ${name}`} onClick={() => { setRequestId(crypto.randomUUID()); setOpen(true); }}><Banknote />Antecipar</Button>
+    <Button type="button" variant="outline" size="sm" disabled={remaining <= 0} aria-label={`Antecipar ${name}`} aria-haspopup="dialog" aria-expanded={open} onClick={() => { setRequestId(crypto.randomUUID()); setOpen(true); }}><Banknote />Antecipar</Button>
     <DialogContent className="max-h-[90dvh] overflow-y-auto"><DialogHeader><DialogTitle>Registrar pagamento</DialogTitle><DialogDescription>{name}</DialogDescription></DialogHeader>
       <p className="text-sm">Saldo restante <strong>{money(remaining)}</strong></p>
       <form onSubmit={submit} className="grid gap-4">
         <label>Valor pago agora (R$)<input name="amount" inputMode="decimal" required defaultValue={valueText(remaining)} /></label>
         <label>Data do pagamento<input name="date" type="date" required max={today()} defaultValue={today()} /></label>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        <Button disabled={busy}>{busy ? <LoaderCircle className="animate-spin" /> : <Banknote />}Confirmar pagamento</Button>
+        <Button disabled={busy}>{busy ? <Spinner /> : <Banknote />}Confirmar pagamento</Button>
       </form>
     </DialogContent>
   </Dialog>;

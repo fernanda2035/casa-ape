@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
+import { Spinner } from '@/components/spinner';
 import { createFileRoute } from '@tanstack/react-router';
-import { LoaderCircle, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { Plus, Sparkles, Trash2 } from 'lucide-react';
 import { suggestFromHistory } from '@/lib/category-suggestion';
 import { useCasa } from '@/components/app-shell';
 import { Button } from '@/components/ui/button';
@@ -82,7 +83,7 @@ function Lancar() {
   const categoryMap = new Map(snapshot.categories.map((item) => [item.id, item]));
   const recent = snapshot.transactions.filter((item) => (categoryMap.get(item.category_id)?.kind === 'income') === (mode === 'income')).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 20);
   return <>
-    <div className="mb-6 flex gap-2" aria-label="Tipo de lançamento"><Button variant={mode === 'expense' ? 'default' : 'outline'} aria-pressed={mode === 'expense'} onClick={() => changeMode('expense')}><ArrowUpRight />Despesa</Button><Button variant={mode === 'income' ? 'default' : 'outline'} aria-pressed={mode === 'income'} onClick={() => changeMode('income')}><ArrowDownLeft />Receita</Button></div>
+    <div className="mb-6 flex gap-2" role="group" aria-label="Tipo de lançamento"><Button variant={mode === 'expense' ? 'default' : 'outline'} aria-pressed={mode === 'expense'} onClick={() => changeMode('expense')}><ArrowUpRight />Despesa</Button><Button variant={mode === 'income' ? 'default' : 'outline'} aria-pressed={mode === 'income'} onClick={() => changeMode('income')}><ArrowDownLeft />Receita</Button></div>
     {mode === 'income' ? <IncomeForm /> : <form onSubmit={submit} className="grid max-w-3xl gap-5 sm:grid-cols-2">
       <label>{installments > 1 ? 'Valor de cada parcela (R$)' : 'Valor (R$)'}<input inputMode="decimal" value={amount} onChange={(event) => setAmount(event.target.value)} placeholder="0,00" required /></label>
       <label>Descrição<input value={description} onChange={(event) => setDescription(event.target.value)} required maxLength={200} /></label>
@@ -93,7 +94,7 @@ function Lancar() {
       <label>Escopo<select value={scope} onChange={(event) => setScope(event.target.value === 'house' ? 'house' : 'personal')}><option value="personal">Pessoal</option>{areas.house && <option value="house">Casa</option>}</select></label>
       <label>Parcelas<input type="number" inputMode="numeric" min={1} max={48} value={installments} onChange={(event) => setInstallments(Number(event.target.value))} required /></label>
       {installments === 1 && <label>Natureza<select value={nature} onChange={(event) => setNature(event.target.value === 'fixed' ? 'fixed' : 'variable')}><option value="variable">Variável</option><option value="fixed">Fixa</option></select></label>}
-      <div className="sm:col-span-2">{error && <p role="alert" className="mb-3 text-sm text-destructive">{error}</p>}{message && <p role="status" className="mb-3 text-sm text-success">{message}</p>}<Button disabled={busy}>{busy ? <LoaderCircle className="animate-spin" /> : <Plus />}Salvar lançamento</Button></div>
+      <div className="sm:col-span-2">{error && <p role="alert" className="mb-3 text-sm text-destructive">{error}</p>}{message && <p role="status" className="mb-3 text-sm text-success">{message}</p>}<Button disabled={busy}>{busy ? <Spinner /> : <Plus />}Salvar lançamento</Button></div>
     </form>}
     <section className="mt-8 border-t pt-6"><h2 className="text-lg font-semibold">{mode === 'income' ? 'Últimas receitas' : 'Últimas despesas'}</h2><div className="mt-4 divide-y">{recent.length ? recent.map((item) => <div key={item.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 py-4"><div className="min-w-0"><p className="break-words font-medium">{item.description}</p><p className="text-xs text-muted-foreground">{formatDate(item.date)} · {categoryMap.get(item.category_id)?.name} · {item.scope === 'house' ? 'Casa' : 'Pessoal'}{item.installment_total > 1 ? ` · ${item.installment_no}/${item.installment_total}` : ''}</p>{mode === 'expense' && transactionRemaining(snapshot, item) !== item.amount_cents && <p className="mt-1 text-xs text-success">{transactionRemaining(snapshot, item) === 0 ? 'Pago' : `Restante: ${money(transactionRemaining(snapshot, item))}`}</p>}</div><span className={`shrink-0 text-sm font-semibold ${mode === 'income' ? 'text-success' : ''}`}>{mode === 'income' ? '+ ' : ''}{money(item.amount_cents)}</span><div className="col-span-2 flex flex-wrap justify-end gap-1">{(item.created_by === userId || item.scope === 'house') && <><TransactionEdit item={item} />{mode === 'expense' && <TransactionAdvance item={item} />}</>}{(item.created_by === userId || role === 'owner') && <Button variant="ghost" size="icon" aria-label={`Excluir ${item.description}`} disabled={busy} onClick={() => void remove(item.id)}><Trash2 /></Button>}</div></div>) : <p className="py-5 text-sm text-muted-foreground">Nenhum lançamento registrado.</p>}</div></section>
     <PaymentHistory />

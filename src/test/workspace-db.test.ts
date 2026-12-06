@@ -1,5 +1,5 @@
 // @vitest-environment node
-// Disposable local PostgreSQL only; no Cloud credentials or production writes.
+// Disposable local PostgreSQL only; no Supabase credentials or production writes.
 import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { beforeAll, afterAll, describe, it, expect } from 'vitest';

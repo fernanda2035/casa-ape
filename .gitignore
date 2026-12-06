@@ -11,14 +11,9 @@ node_modules
 dist
 dist-ssr
 .output
-.vinxi
 .tanstack/**
 .nitro
 *.local
-
-# Wrangler / Cloudflare
-.wrangler/
-.dev.vars
 
 # Editor directories and files
 .vscode/*
@@ -35,3 +30,8 @@ dist-ssr
 .env.*
 !.env.example
 supabase/seed.sql
+
+# Dados pessoais exportados (backups e planilhas)
+casa-ape-backup-*.json
+*.csv
+*.xlsx

@@ -1,3 +1,5 @@
+> **Documento histórico; não reflete o app atual.** Os valores em reais são exemplos fictícios.
+
 # Casa & Apê — controle financeiro do casal
 
 ## O que será construído (fase 1: base segura)
@@ -16,7 +18,7 @@ Todas as tabelas pedidas, com RLS ativo, sem acesso anônimo, valores em centavo
   - Dados da casa (scope='house' em transactions, plans e card_payment_plan; categories, accounts): membro lê/escreve.
   - plans e card_payment_plan ganham `scope` ('house'|'personal') e `created_by`, com as mesmas regras de transactions.
   - property_commitments, property_series, property_plan, works_progress: membros leem; só a dona escreve.
-  - property_plan guarda também manual_variable_cents (padrão 153500), saved_today_cents, count_other_cards (boolean), count_card_payments (padrão FALSE — faturas já são as contas do mês, evita somar duas vezes), scenario ('original'|'adiado') e plan_start_month.
+  - property_plan guarda também manual_variable_cents (com um valor padrão), saved_today_cents, count_other_cards (boolean), count_card_payments (padrão FALSE — faturas já são as contas do mês, evita somar duas vezes), scenario ('original'|'adiado') e plan_start_month.
   - transactions ganha nature ('fixed'|'installment'|'variable') e card_id (opcional); scope passa a ter padrão 'personal'.
   - plans ganha payment_method ('pix_debit'|'loan'|'card_in_bill'|'tbd'); só 'card_in_bill' fica fora da soma do fluxo.
   - Novas tabelas de cartões (mesmas regras de casa/escopo e auditoria): cards(name, due_day, total_debt_cents), card_purchases(description, card_id opcional = "a confirmar", category_id, total_cents, installments, first_month), card_monthly_payments(card_id, month, amount_cents). A tabela accounts fica só para contas bancárias.
@@ -77,9 +79,9 @@ Todas as tabelas pedidas, com RLS ativo, sem acesso anônimo, valores em centavo
 - Sugestões em ordem de impacto: candidatos a corte, categorias acima do teto, combinação mínima (guloso por impacto) e quanto falta.
 - Simulador com sliders, gráfico atualiza na hora, textos simples. Nunca diz "fecha" se algum mês ficar negativo.
 - Cálculos em funções puras com testes automáticos.
-- Testes de aceitação (com os dados da sua planilha importada):
-  - Original: mensal 01/fev/2027 = R$ 1.427,46; obra fev/2027 = R$ 378,31; compromisso mar/2029 = 74,5% da renda de R$ 4.894,52.
-  - Adiado (início mar/2027): sinal R$ 4.000 em mar/2027; total de jun/2027 = R$ 5.689.
+- Testes de aceitação (com dados de exemplo):
+  - Original: mensal 01/fev/2027 = R$ 1.234,56; obra fev/2027 = R$ 300,00; compromisso mar/2029 = 60% da renda de R$ 5.000,00.
+  - Adiado (início mar/2027): sinal R$ 5.000 em mar/2027; total de jun/2027 = R$ 6.000.
 
 ## Fase 6 — Importar/Exportar e Google Sheets
 - Importar o .xlsx v5 (até 5 MB) com as abas Premissas, Fixos, Cartoes, Ape e Lancamentos (coluna Natureza); leitura e validação no servidor; pré-visualização com erros por linha; grava só após confirmar. Categorias normalizadas (trim, sem diferença de maiúsculas).

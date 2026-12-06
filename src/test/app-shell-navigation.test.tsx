@@ -17,7 +17,7 @@ vi.mock('@tanstack/react-router', () => ({
 }));
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
-describe('Menu lateral com conta e dados simulados, sem acesso ao Cloud', () => {
+describe('Menu lateral com conta e dados simulados, sem acesso ao Supabase', () => {
   it('esconde e reabre o menu sem perder o conteúdo da tela', async () => {
     render(<AppShell><input aria-label="Valor em edição" defaultValue="125" /></AppShell>);
     const field = await screen.findByRole('textbox', { name: 'Valor em edição' });

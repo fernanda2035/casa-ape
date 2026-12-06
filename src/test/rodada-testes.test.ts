@@ -1,4 +1,4 @@
-// Rodada de testes pedida pela Fernanda (05/12/2026): só verifica, não corrige.
+// Rodada de testes (05/12/2026): só verifica, não corrige. Todos os valores são fictícios.
 import { describe, expect, it } from 'vitest';
 import { contractSchedule, contractFlow, intermediatesAfterFgts, corrected } from '@/lib/apartment-contract';
 import { sampleContract as c } from './contract-fixture';
@@ -29,20 +29,20 @@ const tx = (id: string, date: string, category_id: string, amount_cents: number,
 const snap = (extra: Partial<Snapshot> = {}) => ({ categories: [cat('sal', 'income'), cat('gasto', 'expense')], transactions: [], financial_payments: [], plans: [], recurring_incomes: [], households: [], apartments: [], property_plan: [], property_commitments: [], property_series: [], property_series_payments: [], ...extra }) as unknown as Snapshot;
 
 describe('Resumo de dez/2026', () => {
-  it('entradas 3.300 − pessoais 4.639,15 = −1.339,15', () => {
-    const p = personalMonth(snap({ transactions: [tx('s', '2026-12-01', 'sal', 330000), tx('a', '2026-12-01', 'gasto', 400000), tx('b', '2026-12-01', 'gasto', 63915)] }), 'u', '2026-12');
-    expect([p.income, p.total, p.remaining]).toEqual([330000, 463915, -133915]);
+  it('entradas 3.000 − pessoais 3.623,45 = −623,45', () => {
+    const p = personalMonth(snap({ transactions: [tx('s', '2026-12-01', 'sal', 300000), tx('a', '2026-12-01', 'gasto', 350000), tx('b', '2026-12-01', 'gasto', 12345)] }), 'u', '2026-12');
+    expect([p.income, p.total, p.remaining]).toEqual([300000, 362345, -62345]);
   });
 });
 
 describe('Previsão', () => {
-  const rec = { description: 'Salário', category_id: 'sal', paid_by_user_id: 'u', amount_cents: 330000, start_month: '2026-12-01', end_month: null } as unknown as Row<'recurring_incomes'>;
+  const rec = { description: 'Salário', category_id: 'sal', paid_by_user_id: 'u', amount_cents: 300000, start_month: '2026-12-01', end_month: null } as unknown as Row<'recurring_incomes'>;
   it('receita recorrente aparece em todos os meses futuros', () => {
-    const l = monthlyLedger(snap({ transactions: [tx('Salário', '2026-12-01', 'sal', 330000)], recurring_incomes: [rec] }), 'u');
-    expect(l.rows.filter((r) => r.month >= '2027-01').every((r) => r.income === 330000)).toBe(true);
+    const l = monthlyLedger(snap({ transactions: [tx('Salário', '2026-12-01', 'sal', 300000)], recurring_incomes: [rec] }), 'u');
+    expect(l.rows.filter((r) => r.month >= '2027-01').every((r) => r.income === 300000)).toBe(true);
   });
-  it('reproduz R$ 0,00 a partir de jan/2027 quando o salário NÃO está marcado como recorrente (situação atual dos dados)', () => {
-    const l = monthlyLedger(snap({ transactions: [tx('Salário', '2026-12-01', 'sal', 330000), tx('g', '2027-06-01', 'gasto', 100)] }), 'u');
+  it('reproduz R$ 0,00 a partir de jan/2027 quando o salário NÃO está marcado como recorrente (salário lançado só uma vez)', () => {
+    const l = monthlyLedger(snap({ transactions: [tx('Salário', '2026-12-01', 'sal', 300000), tx('g', '2027-06-01', 'gasto', 100)] }), 'u');
     expect(l.rows.find((r) => r.month === '2027-01')?.income).toBe(0);
   });
   it('Início, Apê e Previsão dão os mesmos meses negativos e pior saldo', () => {

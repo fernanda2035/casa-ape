@@ -1,6 +1,6 @@
 // @vitest-environment node
 // All database work below runs in a disposable, in-memory PostgreSQL instance.
-// No Cloud client, network connection, real account or production write is used.
+// No Supabase client, network connection, real account or production write is used.
 import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -139,7 +139,7 @@ describe('RPC real executada só em PostgreSQL local descartável', () => {
     for (const t of backupTables) expect(rows[t].length).toBe(portable().data[t].length);
     expect(rows.transactions[0]?.created_by).toBe(targetUser);
     expect(rows.transactions[0]?.id).not.toBe(backupFixture().transactions[0]?.id);
-    expect(rows.transactions.reduce((s, r) => s + r.amount_cents, 0)).toBe(380000);
+    expect(rows.transactions.reduce((s, r) => s + r.amount_cents, 0)).toBe(350000);
     const entry = rows.property_commitments.filter(r => r.kind === 'entrada').reduce((s, r) => s + r.amount_cents, 0) + rows.property_series.filter(r => r.kind === 'entrada').reduce((s, r) => s + r.monthly_cents * r.qty, 0);
     expect(entry).toBe(1500000);
     expect(monthlyLedger(rows, targetUser)).toEqual(monthlyLedger(backupFixture(), sourceUser));

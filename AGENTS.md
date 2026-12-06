@@ -1,45 +1,51 @@
 ## Infraestrutura
 
-- Banco, login (com autenticador TOTP opcional) e arquivos rodam no Supabase local (Docker), via `npx supabase start`. Nenhum serviço externo é necessário.
-- Mudanças de banco: crie um arquivo NOVO em `supabase/migrations/` (nunca edite migrações já aplicadas) e teste com `npx supabase db reset`.
-- `drizzle/` é histórico das migrações antigas: não use mais (só os testes leem de lá).
-- `src/integrations/supabase/types.ts` é gerado: regenere com `npx supabase gen types typescript --local > src/integrations/supabase/types.ts`.
+- Banco, login (com autenticador TOTP opcional) e arquivos rodam no Supabase local (Docker): `npm run db:start` sobe, `npm run db:stop` desliga. Nenhum serviço externo é necessário.
+- Mudanças de banco: crie um arquivo NOVO em `supabase/migrations/`, com número maior que o último (nunca edite migrações já aplicadas), e teste com `npm run db:reset`. Atenção: `db:reset` apaga os dados locais.
+- `src/integrations/supabase/types.ts` é gerado: regenere com `npm run db:types`.
 - Dados reais para popular o banco ficam em `supabase/seed.sql` (fora do Git). O modelo é `supabase/seed.example.sql`.
-- Segredos ficam em `.env` (fora do Git). Só chaves `VITE_*` públicas podem ir ao navegador.
+- Segredos ficam em `.env` (fora do Git). Só chaves `VITE_*` públicas podem ir ao navegador; no navegador não existe `process.env`.
+- Use npm (não bun, pnpm nem yarn). Antes de entregar: `npm run typecheck`, `npm test` e `npm run lint`. Nunca rode `npm audit fix --force`.
 
-## Application rules
-- Keep optional MFA enrollment in account settings; only verified factors require a challenge, enforced by the shared client predicate and database assurance helper. This preserves password-only access without bypassing an enabled second factor.
-- Define Snapshot from the explicit dataTables allowlist, not every public table; audit and invitation tables are not part of the financial snapshot.
-- Nullable RPC payment parameters use SQL defaults and omitted client keys; generated RPC types do not represent nullable arguments.
-- Keep every navigation destination as a real TanStack file route; profile/security and transaction entry screens belong under the protected app layout.
-- Store apartment price, discounts and key date in property_plan.assumptions and payment schedules in existing commitments/series; this preserves their owner-only write policies.
-- Record income as transactions linked to income categories; monthly summaries and forecasts then share the same source.
-- Persist only an allowlisted, user-scoped last screen in browser storage; financial values remain in authenticated Cloud reads and writes. The same applies to the last apartment plan seen (casa-apartment:<user>, id only).
-- Keep partial payments in the authenticated financial_payments ledger and subtract them from obligations; count cash on its payment date to avoid double counting.
-- Edit plan schedules atomically through the invoker RPC, preserving past or paid installments; stable installment numbers keep apartment payments attached when dates change.
+## Regras gerais
 
-- Suggest expense categories locally from the household's own past transactions; no AI or external service, and suggestions never create categories.
-- Household invite codes are short, hashed, single-use, 7-day invites (email "*"); household size is unlimited by product decision.
-- Remember only the last sign-in email in browser storage (casa-last-email) for convenience; never passwords or financial data.
-- Each apartment plan (apartments row) has its own contract in property_plan.assumptions.contract (one property_plan row per apartment_id) (fields mirror the Premissas sheet); saving it goes through the save_contract RPC (one transaction), which rebuilds commitments/series via stable contract_ids (fixed parts by name, intermediates and extras by their own id) and never deletes items with payments; leftover cents of the down-payment rest go on its last installment. Works interest and Caixa installments are computed in the flow, not stored.
-- A household can hold several apartment plans (apartments). property_plan, property_commitments, property_series, property_series_payments, works_progress and apartment_fund_entries carry apartment_id with a composite (household_id, apartment_id) foreign key and ON DELETE CASCADE; members read, only the owner creates, renames or deletes plans. /ape takes ?apto=<id>, otherwise the last plan seen, otherwise the first.
-- Portable backup is schema_version 2 (apartments plus apartment_id). Version 1 files are still accepted: both Zod and the SQL importer turn them into one apartment, "Meu apê", holding every apartment row.
-- "Lembrar de mim" stores only a keep/forget flag (casa-remember-me) plus a sessionStorage marker; when off, the root signs out on a new browser session. Never store passwords.
-- Recurring incomes live in recurring_incomes (first month saved as a real transaction through the idempotent create_income RPC); lançamentos point to their recurrence by transactions.recurring_income_id, and forecasts project a recurrence only for later months without a linked lançamento, to avoid double counting.
-- households.opening_balance_cents (owner-edited in Perfil e casa) seeds every accumulated balance via openingBalance().
-- Monthly and accumulated balances come only from monthlyLedger (src/lib/monthly-ledger.ts) for Início, Apê and Previsão; a negative month = its own result < 0, counted through ledgerEnd() (today + 5 years, or the last scheduled item if later), so all screens agree. Income and expenses count house rows plus the person's own (paid_by_user_id); payments on lançamentos the person cannot see are ignored. They count only the chosen apartment plan: the app context scopes the snapshot with forApartment.
-- Show full dates as dd/mm/aaaa through formatDate() in casa-types; month-only labels keep monthLabel().
-- The apartment fund (caixinha) lives in apartment_fund_entries: deposits/expenses with owner_user_id and purpose; it is separate money and stays out of monthlyLedger.
-- Portable backups use an explicit field specification shared by Zod and the SQL validator, with anonymous ownership and local references; this prevents identity/secrets leakage and preserves financial links.
-- Backup replacement must use the owner-checked atomic RPC after a synchronous safety download and destination revision check; this avoids partial restoration and overwriting concurrent edits without a matching backup.
-- Backup replacement is restricted to single-member households and uses household advisory/row locks, not global table locks; this protects other members' data and allows unrelated households to keep working.
-- The privileged backup importer uses static SQL and explicit column lists; backup keys and values must never construct executable commands.
-- Household member profile previews use a name/avatar/role projection of the authenticated snapshot, scoped to the current household; existing RLS and avatar storage policies remain the authority and account controls remain self-only.
-- Personal-only onboarding uses the existing owner workspace with optional house/apartment flags; enabling either preserves the same financial rows and membership, and existing workspaces retain both areas.
-- Investment projects and their signed deposit/withdrawal/yield ledger are private to their creator and separate from monthlyLedger; portable backups keep their explicit allowlist (no investments) and investment screens disclose this exclusion.
-- Personal rows (scope='personal') belong only to whoever is logged in: created_by and paid_by_user_id/owner_user_id must equal auth.uid(); house rows need a payer/owner who is a household member. created_by and household_id never change on UPDATE (keep_row_owner trigger).
-- financial_payments are readable, insertable and removable only when the target row is visible to the caller (EXISTS under the caller's RLS); apartment commitment/series payments are owner-only.
-- Plans are ended through the delete_financial_plan RPC (future unpaid installments removed, end_month set, history kept); transactions → plans is ON DELETE RESTRICT, so never delete a plan directly.
-- Database error messages are in correct, neutral Portuguese ("pessoa responsável pela casa", never "dona").
-- Show database errors by error.code through dbError() (src/lib/db-errors.ts); never pass the Postgres error.message to the screen.
-- Changing an expense's due day for the whole series goes through set_entry_due_day, which finds the series by plan_id.
+- Linguagem neutra em todos os textos: o app é para quem mora sozinho, em casal ou dividindo a casa. Papéis: "pessoa responsável pela casa" (owner) e "membro" (partner); use `roleLabel()` e `byPronoun()` de `src/lib/people.ts`. Nunca "dona", "parceiro" ou "casal".
+- Nunca coloque valores reais (salários, contratos, saldos), nomes de pessoas reais ou dados de conta em código, testes ou documentação. Use exemplos fictícios e redondos (por exemplo 1.234,56 e 5.000,00).
+- `monthlyLedger` (`src/lib/monthly-ledger.ts`) é a única fonte de saldo mensal e acumulado; nenhuma tela calcula saldo por conta própria.
+
+## Regras do app
+
+- O autenticador é opcional e se ativa em Perfil e casa; só fatores verificados exigem o desafio, conferidos pelo predicado compartilhado do cliente e pela função de garantia no banco. Assim quem usa só senha continua entrando, sem contornar um segundo fator ativado.
+- O Snapshot vem da lista explícita `dataTables`, não de todas as tabelas públicas; tabelas de auditoria e de convites não fazem parte do snapshot financeiro.
+- Parâmetros de pagamento que podem ser nulos nas RPCs usam valor padrão no SQL e chaves omitidas no cliente; os tipos gerados das RPCs não representam argumentos nulos.
+- Todo destino de navegação é uma rota de arquivo real do TanStack; perfil/segurança e as telas de lançamento ficam dentro do layout protegido do app.
+- Preço do apê, descontos e data das chaves ficam em `property_plan.assumptions`, e os cronogramas de pagamento nos `commitments`/`series` existentes; isso mantém a regra de que só a pessoa responsável escreve neles.
+- Receitas são lançamentos (transactions) ligados a categorias de receita; resumos mensais e previsões usam a mesma fonte.
+- No navegador fica só a última tela aberta, de uma lista permitida e por pessoa; os valores financeiros só existem nas leituras e escritas autenticadas do Supabase. O mesmo vale para o último planejamento de apê visto (`casa-apartment:<pessoa>`, só o id).
+- Pagamentos parciais ficam no registro autenticado `financial_payments` e são descontados das obrigações; o dinheiro conta na data do pagamento, para não contar duas vezes.
+- Cronogramas de planos são editados de uma vez pela RPC (invoker), preservando parcelas passadas ou pagas; números de parcela estáveis mantêm os pagamentos do apê ligados quando as datas mudam.
+- A sugestão de categoria de despesa é local, a partir dos lançamentos anteriores da própria casa; sem IA ou serviço externo, e a sugestão nunca cria categoria.
+- Códigos de convite da casa são curtos, guardados com hash, de uso único e valem 7 dias (e-mail "*"); por decisão de produto, a casa não tem limite de pessoas.
+- No navegador fica só o último e-mail usado no login (`casa-last-email`), por conveniência; nunca senhas ou dados financeiros.
+- Cada planejamento de apê (linha de `apartments`) tem o próprio contrato em `property_plan.assumptions.contract` (uma linha de `property_plan` por `apartment_id`; campos espelham a aba Premissas). Salvar passa pela RPC `save_contract` (uma transação), que refaz commitments/series pelos `contract_ids` estáveis (partes fixas pelo nome, intermediárias e extras pelo próprio id) e nunca apaga itens com pagamento; os centavos que sobram do restante da entrada vão na última parcela. Juros de obra e parcelas da Caixa são calculados no fluxo, não gravados.
+- Uma casa pode ter vários planejamentos de apê (`apartments`). `property_plan`, `property_commitments`, `property_series`, `property_series_payments`, `works_progress` e `apartment_fund_entries` têm `apartment_id` com chave estrangeira composta (`household_id`, `apartment_id`) e ON DELETE CASCADE; membros leem, só a pessoa responsável cria, renomeia ou apaga planejamentos. `/ape` aceita `?apto=<id>`; sem ele, abre o último visto e, se não houver, o primeiro.
+- O backup portátil é `schema_version` 2 (`apartments` mais `apartment_id`). Arquivos da versão 1 continuam aceitos: o Zod e o importador SQL os transformam em um apê, "Meu apê", com todas as linhas do apê.
+- "Lembrar de mim" guarda só a escolha manter/esquecer (`casa-remember-me`) e uma marca no sessionStorage (`casa-session-alive`); desligado, o app sai da conta numa nova sessão do navegador. Nunca guarde senhas.
+- Receitas recorrentes ficam em `recurring_incomes` (o primeiro mês é gravado como lançamento real pela RPC idempotente `create_income`); lançamentos apontam para a recorrência por `transactions.recurring_income_id`, e a previsão projeta a recorrência só nos meses seguintes sem lançamento ligado, para não contar duas vezes.
+- `households.opening_balance_cents` (editado pela pessoa responsável em Perfil e casa) é o ponto de partida de todo saldo acumulado, via `openingBalance()`.
+- Saldos mensais e acumulados vêm só de `monthlyLedger` para Início, Apê e Previsão; mês negativo = resultado do próprio mês < 0, contado até `ledgerEnd()` (hoje + 5 anos, ou o último item agendado se for depois), para todas as telas concordarem. Receitas e despesas contam as linhas da casa mais as da própria pessoa (`paid_by_user_id`); pagamentos de lançamentos que a pessoa não vê são ignorados. Conta só o planejamento de apê escolhido: o contexto do app limita o snapshot com `forApartment`.
+- Datas completas aparecem como dd/mm/aaaa por `formatDate()` em `casa-types`; rótulos só de mês usam `monthLabel()`.
+- A caixinha do apê fica em `apartment_fund_entries`: depósitos/gastos com `owner_user_id` e finalidade; é dinheiro separado e fica fora de `monthlyLedger`.
+- O backup portátil usa uma especificação explícita de campos, compartilhada pelo Zod e pelo validador SQL, com responsáveis anônimos e referências locais; isso evita vazar identidades ou segredos e preserva as ligações financeiras.
+- Substituir dados por um backup usa a RPC atômica que confere a pessoa responsável, depois de um download de segurança síncrono e da conferência da revisão da casa de destino; isso evita restauração parcial e sobrescrever edições simultâneas sem backup correspondente.
+- A substituição por backup só vale em casas com um único membro e usa travas da casa (advisory/linha), não travas globais de tabela; isso protege dados de outras pessoas e deixa as outras casas funcionando.
+- O importador privilegiado de backup usa SQL estático e listas explícitas de colunas; chaves e valores do backup nunca podem montar comandos executáveis.
+- A prévia do perfil de membros da casa usa só nome/foto/papel do snapshot autenticado, limitado à casa atual; o RLS e as regras de armazenamento das fotos continuam sendo a autoridade, e os controles da conta são só da própria pessoa.
+- O início só pessoal usa o mesmo espaço da pessoa responsável, com as áreas casa/apê opcionais; ligar qualquer uma preserva os mesmos lançamentos e membros, e os espaços existentes mantêm as duas áreas.
+- Projetos de investimento e seu registro de aportes/resgates/rendimentos (com sinal) são privados de quem os criou e ficam fora de `monthlyLedger`; o backup portátil mantém sua lista explícita (sem investimentos), e as telas de investimento avisam dessa exclusão.
+- Linhas pessoais (`scope='personal'`) pertencem só a quem está logado: `created_by` e `paid_by_user_id`/`owner_user_id` precisam ser `auth.uid()`; linhas da casa precisam de pagador/responsável que seja membro da casa. `created_by` e `household_id` nunca mudam no UPDATE (gatilho `keep_row_owner`).
+- `financial_payments` só podem ser lidos, incluídos e removidos quando a linha alvo é visível para quem chama (EXISTS sob o RLS de quem chama); pagamentos de commitments/series do apê são só da pessoa responsável.
+- Planos são encerrados pela RPC `delete_financial_plan` (parcelas futuras não pagas removidas, `end_month` definido, histórico mantido); transactions → plans é ON DELETE RESTRICT, então nunca apague um plano diretamente.
+- Mensagens de erro do banco ficam em português correto e neutro ("pessoa responsável pela casa", nunca "dona").
+- Mostre erros do banco pelo `error.code` com `dbError()` (`src/lib/db-errors.ts`); nunca passe o `error.message` do Postgres para a tela.
+- Mudar o dia de vencimento de uma despesa para a série toda passa por `set_entry_due_day`, que acha a série pelo `plan_id`.

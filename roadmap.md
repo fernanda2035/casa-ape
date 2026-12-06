@@ -1,20 +1,22 @@
-# Casa & Apê
-- [ ] Início opcional só pessoal ou pessoal + casa/apê/investimentos; criar projetos depois sem perder lançamentos.
-- [ ] Investimentos: metas de dinheiro guardado, aplicações, aportes, resgates e rendimentos, conforme resposta “os dois”; testes locais sem gravar na casa real.
-- [x] Área de despesas da aba Pessoal ampliada: categorias abaixo em telas menores; tabela conferida com exemplos locais em 1168/1000 px e rolagem interna em 390 px, sem acessar a casa real.
-- [x] Botão no topo para esconder e mostrar o menu lateral, mantendo a navegação do celular e o conteúdo em edição; testes locais passaram sem acesso ao Cloud.
-- [x] Revisão aprofundada de segurança concluída sem apontamentos na versão após a correção do backup; nenhum risco adicional confirmado nem alteração nos dados da casa.
-- [x] Alerta selecionado na importação corrigido: comandos fixos e campos explícitos; 37 testes locais passaram, permissões conferidas e nova verificação básica sem alertas; sem gravar dados de teste no Cloud.
-- [x] Backup v1: exportação JSON/CSV e importação em Perfil e casa; prévia, bloqueio de outros responsáveis, backup automático + SUBSTITUIR; 108 testes passaram com mocks/PostgreSQL em memória, sem gravar na casa real. Downloads e confirmação conferidos no navegador com exemplos, inclusive em 390 px.
-- [x] Backup v1: SQL revisado aplicado e permissões conferidas (bloqueio por casa, somente um membro, limites de tempo, leitura sem identidade da casa, revisão interna e especificação compartilhada). Nenhuma conta/casa de teste criada no Cloud; importação na conta real não executada.
-- [x] Pedido atual: código de convite da casa (sem limite de pessoas) e tela de gastos pessoais inspirada na planilha.
-- [x] Pedido atual: editar lançamentos e planos (nome, valor, categoria e parcelas), antecipar valores totais/parciais e refletir os pagamentos na previsão.
-- [x] Pedido atual: editar valores e cronograma do apê, registrar receitas por categoria e restaurar última tela/dados salvos.
-- [x] Corrigido TypeScript, tornar o autenticador opcional e verificar acesso, testes e compilação.
-- [ ] Fase 1: modelo completo, RLS, autenticação TOTP, casa/convites, navegação, temas e testes SQL.
-- [ ] Fase 2: lançamentos parcelados, edição/exclusão, fila offline sem duplicação.
-- [ ] Fase 3: planos e gráfico de 36 meses.
-- [ ] Fase 4: cenários do apê, obra, meta e pagamentos.
-- [ ] Fase 5: previsão até 2029, tetos e simulador; aceitação depende do .xlsx v5 real.
-- [ ] Fase 6: localizar e mapear Controle_Financeiro_e_Apartamento_v5.xlsx; importar/exportar v5; sincronização Google depende da autorização OAuth.
-- [ ] Fase 7: revisão de segurança, LGPD e relatório de configurações pendentes.
+# Casa & Apê — roadmap
+
+## Já existe
+
+- **Começo flexível:** só a parte pessoal, ou pessoal com casa, apê e investimentos; as áreas podem ser ligadas depois sem perder lançamentos.
+- **Casa com várias pessoas:** pessoa responsável pela casa e membros, convite por código de uso único (7 dias), sem limite de pessoas.
+- **Pronome:** cada pessoa escolhe feminino, masculino ou neutro (padrão neutro), e os textos se ajustam; todo o app usa linguagem neutra.
+- **Lançar:** receitas e despesas, da casa ou pessoais, à vista ou parceladas, com sugestão de categoria a partir dos lançamentos anteriores; receitas recorrentes.
+- **Pessoal:** o mês de cada pessoa, cartões com fatura, vencimento e pagamento, visão do ano todo.
+- **Parcelas:** planos ativos, quanto falta pagar, antecipação de parcelas e gráfico dos próximos 36 meses (com tabela de valores).
+- **Vários apês:** uma casa pode ter vários planejamentos, cada um com seu contrato (entrada, mensais, intermediárias, FGTS, juros de obra e Caixa), cenário original ou adiado, pagamentos e caixinha.
+- **Lista da casa nova:** itens por prioridade, valor previsto e pago, meta até as chaves.
+- **Previsão:** saldo mês a mês e acumulado, meses negativos, onde cortar; o mesmo cálculo (`monthlyLedger`) do Início e do Apê.
+- **Investimentos:** projetos privados de quem os criou, com aportes, resgates e rendimentos.
+- **Segurança:** regras de acesso no banco (RLS), autenticador opcional, saída por inatividade com aviso, nada financeiro guardado no navegador.
+- **Backup:** exportação em JSON (versão 2) e CSV, importação com prévia e substituição protegida.
+- **Acessibilidade:** navegação por teclado nas abas e escolhas, rótulos com o nome do item, textos de no mínimo 12px, menu "Mais" no celular.
+
+## Próximos passos
+
+- [ ] **Investimentos com reserva:** separar dinheiro de reserva dentro dos investimentos e mostrar quanto já está guardado.
+- [ ] **Aba Carro:** planejar e acompanhar os custos de um carro, no mesmo modelo das outras áreas.

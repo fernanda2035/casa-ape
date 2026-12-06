@@ -1,1 +1,0 @@
-ALTER TABLE public.cards ADD COLUMN closing_day integer CHECK (closing_day BETWEEN 1 AND 31);

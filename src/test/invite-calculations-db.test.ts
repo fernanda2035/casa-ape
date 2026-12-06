@@ -1,6 +1,6 @@
 // @vitest-environment node
 // Disposable in-memory PostgreSQL only (PGlite): runs the marked parts of migration 000018 over
-// tables shaped like the real schema. No Cloud client, network or real account.
+// tables shaped like the real schema. No Supabase client, network or real account.
 import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

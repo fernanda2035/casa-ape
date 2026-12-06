@@ -1,3 +1,5 @@
+> **Documento histórico; não reflete o app atual.**
+
 # SQL da importação — conferência antes de aplicar
 
 Não há dados reais nem credenciais neste SQL. A função verifica a dona da casa, mantém MFA quando habilitado, valida o arquivo, bloqueia outros responsáveis e faz a substituição numa transação. O backup de segurança é baixado pelo botão antes de chamar a função; a revisão evita substituir dados alterados depois da prévia.

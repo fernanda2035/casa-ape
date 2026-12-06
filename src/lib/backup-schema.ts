@@ -113,7 +113,7 @@ function schemaFromSpec(s: FieldSpec): z.ZodTypeAny {
     case 'array': schema = z.array(s.items ? schemaFromSpec(s.items) : z.never()).max(s.max ?? 10000); break;
     case 'object': schema = s.values ? z.record(z.string().regex(/^[a-z][a-z0-9_]{0,79}$/), schemaFromSpec(s.values)).refine(v => Object.keys(v).length <= 200) : z.object(Object.fromEntries(Object.entries(s.fields ?? {}).map(([k, v]) => [k, schemaFromSpec(v)]))).strict(); break;
   }
-  if (s.enum) schema = schema.refine(v => s.enum?.includes(v), 'Valor não permitido.');
+  if (s.enum) schema = schema.refine(v => s.enum?.includes(v as string | number) ?? false, 'Valor não permitido.');
   if (s.nullable) schema = schema.nullable();
   if (s.optional) schema = schema.optional();
   return schema;
@@ -135,8 +135,9 @@ export function upgradeBackupV1(backup: BackupV1): Backup {
 const backupV1Schema = schemaFromSpec(backupSpecV1);
 export const references: Record<string, BackupTable> = { apartment_id: 'apartments', category_id: 'categories', account_id: 'accounts', card_id: 'cards', plan_id: 'plans', transaction_id: 'transactions', commitment_id: 'property_commitments', series_id: 'property_series' };
 export const personFields = ['created_by', 'paid_by_user_id', 'owner_user_id'] as const;
-const backupV2Schema = schemaFromSpec(backupSpec).superRefine((value: Backup, ctx) => {
-  const issue = (message: string) => ctx.addIssue({ code: z.ZodIssueCode.custom, message });
+const backupV2Schema = schemaFromSpec(backupSpec).superRefine((input, ctx) => {
+  const value = input as Backup;
+  const issue = (message: string) => ctx.addIssue({ code: 'custom', message });
   if (value.data.households.length !== 1) issue('O backup precisa conter uma casa.');
   const ids = new Map<BackupTable, Set<string>>();
   for (const table of backupTables) {

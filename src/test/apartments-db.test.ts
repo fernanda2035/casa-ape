@@ -1,6 +1,6 @@
 // @vitest-environment node
 // Disposable in-memory PostgreSQL only: runs the schema part of the apartments migration
-// over tables shaped like the base schema. No Cloud client, network or real account.
+// over tables shaped like the base schema. No Supabase client, network or real account.
 import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';

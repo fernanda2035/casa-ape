@@ -1,3 +1,5 @@
+> **Documento histórico; não reflete o app atual.** Os valores em reais são exemplos fictícios.
+
 # Backup portátil — Casa & Apê
 
 ## Objetivo
@@ -71,7 +73,7 @@ Na versão 1, **eu = quem importa**. Se existir qualquer registro com outro resp
 
 - Testes de ida e volta com **dados de exemplo/mocks**, sem gravar na casa real ou deixar dados de teste no banco de produção. Teste com casa real de teste exige confirmação prévia, conta de teste e limpeza ao final.
 - Comparar quantidades dos 18 tipos, soma dos lançamentos, total das parcelas, status/pagamentos, links e fechamento/vencimento dos cartões.
-- Confirmar entrada de **R$ 14.764,81 = 1.476.481 centavos** no contrato atual.
+- Confirmar a entrada de um contrato de exemplo (por exemplo **R$ 15.000,00 = 1.500.000 centavos**).
 - Comparar mês a mês o resultado de `monthlyLedger` e os cenários da Previsão, usando a mesma data de referência e os responsáveis locais correspondentes.
 - Testar bloqueio de registros de outro responsável, inclusive várias pessoas, sem qualquer gravação.
 - Testar arquivo inválido, versão desconhecida, mais de 5 MB, referências quebradas e tentativa de importação por parceiro/não membro.
